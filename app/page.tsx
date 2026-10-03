@@ -18,7 +18,7 @@ import { VAULT_EPOCH } from '@/lib/vault';
 import { BarChart2, Lock, Unlock } from 'lucide-react';
 
 export default function Home() {
-  const { isAuthed, verify } = usePasscode();
+  const { isAuthed, isChecking, verify } = usePasscode();
   const [passcodeInput, setPasscodeInput] = useState('');
   const [passcodeError, setPasscodeError] = useState(false);
   const passcodeRef = useRef<HTMLInputElement>(null);
@@ -30,15 +30,20 @@ export default function Home() {
     passcodeRef.current?.focus();
   };
 
-  const fetcher = (url: string) => fetch(url).then(res => res.json());
+  const fetcher = async (url: string) => {
+    const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+    if (res.status === 401) window.dispatchEvent(new Event('hustle-auth-changed'));
+    if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+    return res.json();
+  };
 
-  const { data: todayData, mutate: mutateToday } = useSWR('/api/records/today', fetcher);
+  const { data: todayData, mutate: mutateToday } = useSWR(isAuthed ? '/api/records/today' : null, fetcher);
   const { mutate: mutateAll } = useSWRConfig();
-  const { data: recordsData, mutate: mutateRecords } = useSWR('/api/records?days=365', fetcher);
+  const { data: recordsData, mutate: mutateRecords } = useSWR(isAuthed ? '/api/records?days=365' : null, fetcher);
   // The vault accumulates over its whole epoch, which will outgrow the 365-row display
   // window, so it gets its own date-bounded query rather than a slice of the charts' data.
-  const { data: vaultRecordsData, mutate: mutateVaultRecords } = useSWR(`/api/records?since=${VAULT_EPOCH}`, fetcher);
-  const { data: tokensData } = useSWR('/api/tokens?days=30', fetcher);
+  const { data: vaultRecordsData, mutate: mutateVaultRecords } = useSWR(isAuthed ? `/api/records?since=${VAULT_EPOCH}` : null, fetcher);
+  const { data: tokensData } = useSWR(isAuthed ? '/api/tokens?days=30' : null, fetcher);
   const tokenEntries: TokenUsageRow[] = tokensData?.entries || [];
 
   const loading = !todayData || !recordsData;
@@ -144,15 +149,38 @@ export default function Home() {
     ? Math.round(monthTokens.reduce((a, b) => a + b, 0) / monthTokens.length)
     : 0;
 
-  if (loading || !todayRecord) {
-    return (
+  const loadingView = (
       <div className="min-h-screen flex items-center justify-center bg-zinc-50">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 border-4 border-zinc-300 border-t-zinc-800 rounded-full animate-spin"></div>
         </div>
       </div>
+  );
+  if (isChecking) return loadingView;
+
+  if (!isAuthed) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-zinc-50 px-5">
+        <form onSubmit={handlePasscodeSubmit} className="w-full max-w-sm rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm">
+          <h1 className="text-4xl font-bold tracking-tight text-zinc-900" style={{ fontFamily: 'var(--font-newspaper)' }}>Hustle</h1>
+          <p className="mt-3 text-sm text-zinc-500">Unlock to view your dashboard.</p>
+          <label htmlFor="dashboard-code" className="mt-8 block text-xs font-medium uppercase tracking-widest text-zinc-500">Passcode</label>
+          <input
+            id="dashboard-code"
+            ref={passcodeRef}
+            type="password"
+            autoComplete="current-password"
+            value={passcodeInput}
+            onChange={(e) => setPasscodeInput(e.target.value)}
+            className={`mt-2 w-full rounded-lg border bg-white px-3 py-2 text-zinc-900 outline-none focus:ring-2 focus:ring-zinc-400 ${passcodeError ? 'border-red-400' : 'border-zinc-300'}`}
+          />
+          {passcodeError && <p className="mt-2 text-sm text-red-600">Invalid code</p>}
+          <button type="submit" className="mt-5 w-full rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white">Unlock</button>
+        </form>
+      </main>
     );
   }
+  if (loading || !todayRecord) return loadingView;
 
   return (
     <main className="min-h-screen bg-[linear-gradient(135deg,#f8fafc_0%,#ffffff_48%,#f6f3ee_100%)] relative overflow-hidden font-sans text-zinc-900 selection:bg-zinc-200">

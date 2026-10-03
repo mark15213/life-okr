@@ -9,13 +9,20 @@ import type { DailyRecord, TokenUsageRow } from '@/lib/db';
 import { withTicktickSummed } from '@/lib/utils';
 import { ArrowLeft } from 'lucide-react';
 import useSWR from 'swr';
+import { usePasscode } from '@/lib/usePasscode';
 
 type DailyRecordWithTokens = DailyRecord & { total_tokens: number };
 
 export default function AnalyticsPage() {
-    const fetcher = (url: string) => fetch(url).then(res => res.json());
-    const { data: recordsData, mutate } = useSWR('/api/records?days=365', fetcher);
-    const { data: tokensData, mutate: mutateTokens } = useSWR('/api/tokens?days=365', fetcher);
+    const { isAuthed, isChecking } = usePasscode();
+    const fetcher = async (url: string) => {
+        const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+        if (res.status === 401) window.dispatchEvent(new Event('hustle-auth-changed'));
+        if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+        return res.json();
+    };
+    const { data: recordsData, mutate } = useSWR(isAuthed ? '/api/records?days=365' : null, fetcher);
+    const { data: tokensData, mutate: mutateTokens } = useSWR(isAuthed ? '/api/tokens?days=365' : null, fetcher);
 
     const loading = !recordsData || !tokensData;
 
@@ -42,7 +49,11 @@ export default function AnalyticsPage() {
         mutateTokens();
     };
 
-    if (loading) {
+    if (!isChecking && !isAuthed) {
+        return <main className="min-h-screen flex items-center justify-center bg-zinc-50"><Link href="/" className="text-sm font-medium text-zinc-700 underline">Unlock on the dashboard to view analytics</Link></main>;
+    }
+
+    if (isChecking || loading) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-zinc-50">
                 <div className="w-12 h-12 border-4 border-zinc-300 border-t-zinc-800 rounded-full animate-spin"></div>

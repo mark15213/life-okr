@@ -33,12 +33,12 @@
 
 ## 技术栈
 
-- **框架**: Next.js 14 (App Router)
+- **框架**: Next.js 16 (App Router)
 - **语言**: TypeScript
 - **样式**: Tailwind CSS
 - **图表**: Recharts
-- **数据库**: Vercel Postgres
-- **部署**: Vercel
+- **数据库**: PostgreSQL（当前正式数据在 Supabase，迁移目标为自托管）
+- **部署**: Vercel（当前）→ Ubuntu + systemd + Nginx（备案后）
 
 ## 开始使用
 
@@ -61,7 +61,7 @@ npm install
 
 ### 2. 配置环境变量
 
-复制 `.env.example` 到 `.env.local` 并填入你的 Vercel Postgres 连接信息:
+复制 `.env.example` 到 `.env.local` 并填入 PostgreSQL 连接信息:
 
 ```bash
 cp .env.example .env.local
@@ -173,6 +173,10 @@ launchctl list | grep life-okr
 ```
 
 偶发 "fetch failed" / 连接超时（Node IPv6 first-connect 的小毛病）属于正常——launchd 下一个 interval 会自动补，数据最多滞后一个周期。
+
+## 自托管迁移
+
+迁移到单台服务器上的 HTTPS API 和 PostgreSQL 的进度、切换步骤及后续待办见 [docs/self-hosting.md](docs/self-hosting.md)。备案通过并完成正式切换前，Vercel/Supabase 仍是正式环境。
 
 ## 部署到 Vercel
 

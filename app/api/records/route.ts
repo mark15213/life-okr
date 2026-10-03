@@ -1,3 +1,4 @@
+import { hasValidAuthSession } from '@/lib/auth';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRecords, getRecordsSince } from '@/lib/db';
 
@@ -6,6 +7,7 @@ export const dynamic = 'force-dynamic';
 const MAX_DAYS = 365;
 
 export async function GET(request: NextRequest) {
+  if (!hasValidAuthSession(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   try {
     const searchParams = request.nextUrl.searchParams;
 
@@ -19,7 +21,7 @@ export async function GET(request: NextRequest) {
           { status: 400 }
         );
       }
-      return NextResponse.json({ records: await getRecordsSince(since) });
+      return NextResponse.json({ records: await getRecordsSince(since) }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
     const daysParam = searchParams.get('days') || '7';
@@ -43,7 +45,7 @@ export async function GET(request: NextRequest) {
 
     const records = await getRecords(days);
 
-    return NextResponse.json({ records });
+    return NextResponse.json({ records }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Error fetching records:', error);
     return NextResponse.json(

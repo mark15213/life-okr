@@ -156,26 +156,16 @@ A:
 2. 检查 `POSTGRES_URL` 是否正确
 3. 尝试使用 `POSTGRES_URL_NON_POOLING` 进行连接
 
-### Q: 如何测试数据库连接？
+### Q: 如何测试自托管数据库连接？
 
-A: 创建一个测试API路由：
+A: 登录服务器后在本机检查 PostgreSQL 和网页服务：
 
-```typescript
-// app/api/test-db/route.ts
-import { sql } from '@vercel/postgres';
-import { NextResponse } from 'next/server';
-
-export async function GET() {
-  try {
-    const { rows } = await sql`SELECT NOW()`;
-    return NextResponse.json({ success: true, time: rows[0] });
-  } catch (error) {
-    return NextResponse.json({ success: false, error: String(error) }, { status: 500 });
-  }
-}
+```bash
+sudo -u postgres psql -d hustle -c 'SELECT NOW()'
+curl -fsS http://127.0.0.1:3000/api/auth/session
 ```
 
-访问 `/api/test-db` 查看连接是否成功。
+不要把数据库诊断接口暴露到公网。
 
 ## 需要帮助？
 

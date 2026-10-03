@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import { sql } from '@/lib/db';
 import { hasValidAuthSession } from '@/lib/auth';
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!hasValidAuthSession(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
     try {
         const rows = await sql`
       SELECT * FROM vault_purchases
       ORDER BY created_at DESC
     `;
-        return NextResponse.json({ purchases: rows });
+        return NextResponse.json({ purchases: rows }, { headers: { 'Cache-Control': 'private, no-store' } });
     } catch (error) {
         console.error('Error fetching vault purchases:', error);
         return NextResponse.json({ error: 'Failed to fetch vault purchases' }, { status: 500 });

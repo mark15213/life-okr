@@ -6,6 +6,7 @@ const STORAGE_KEY = 'life-okr-auth';
 
 export function usePasscode() {
     const [isAuthed, setIsAuthed] = useState(false);
+    const [isChecking, setIsChecking] = useState(true);
 
     useEffect(() => {
         try {
@@ -20,7 +21,8 @@ export function usePasscode() {
         })
             .then((res) => res.json())
             .then((data) => setIsAuthed(Boolean(data.authenticated)))
-            .catch(() => setIsAuthed(false)); };
+            .catch(() => setIsAuthed(false))
+            .finally(() => setIsChecking(false)); };
         refresh();
         window.addEventListener('hustle-auth-changed', refresh);
         return () => window.removeEventListener('hustle-auth-changed', refresh);
@@ -36,13 +38,15 @@ export function usePasscode() {
 
         if (res?.ok) {
             setIsAuthed(true);
+            setIsChecking(false);
             window.dispatchEvent(new Event('hustle-auth-changed'));
             return true;
         }
 
         setIsAuthed(false);
+        setIsChecking(false);
         return false;
     }, []);
 
-    return { isAuthed, verify };
+    return { isAuthed, isChecking, verify };
 }

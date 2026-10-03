@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Whether this device holds a valid dashboard session cookie.
 ///
-/// Reads are always allowed by the server; every write needs the cookie. The store checks
-/// once on launch and again whenever a write comes back 401.
+/// Reads and writes require the dashboard cookie. The store checks on launch and
+/// raises the unlock sheet when a write comes back 401.
 @MainActor
 final class SessionStore: ObservableObject {
     @Published var isAuthed = false
