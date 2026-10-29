@@ -38,14 +38,14 @@ export default function FloatingVault({ records, todayRecord, cumulativeBalance,
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showSparkle, setShowSparkle] = useState(false);
 
-    // Fetch purchases on mount
+    // Fetch purchases on mount, and again after unlocking so item names appear
     useEffect(() => {
-        fetch('/api/vault')
+        fetch('/api/vault', { cache: 'no-store' })
             .then(res => res.json())
             .then(data => {
                 if (data.purchases) setPurchases(data.purchases);
             });
-    }, []);
+    }, [isAuthed]);
 
     const handlePurchase = async (e: React.FormEvent) => {
         e.preventDefault();

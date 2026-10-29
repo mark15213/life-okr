@@ -3,13 +3,15 @@ import { sql } from '@/lib/db';
 import { hasValidAuthSession } from '@/lib/auth';
 
 export async function GET(request: Request) {
-  if (!hasValidAuthSession(request)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+    const authed = hasValidAuthSession(request);
     try {
         const rows = await sql`
       SELECT * FROM vault_purchases
       ORDER BY created_at DESC
     `;
-        return NextResponse.json({ purchases: rows }, { headers: { 'Cache-Control': 'private, no-store' } });
+        // Visitors see that something was bought and what it cost, but not what it was.
+        const purchases = authed ? rows : rows.map((row) => ({ ...row, item_name: '' }));
+        return NextResponse.json({ purchases }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (error) {
         console.error('Error fetching vault purchases:', error);
         return NextResponse.json({ error: 'Failed to fetch vault purchases' }, { status: 500 });
