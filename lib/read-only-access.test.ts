@@ -44,7 +44,8 @@ test('anonymous and forged sessions cannot write', async () => {
     import('../app/api/tokens/route'),
   ]);
   const writes = [vault.POST, task.POST, cigarette.POST, exercise.POST, focus.POST, backfill.POST, tokens.POST];
-  for (const headers of [{}, { Cookie: 'life-okr-session=forged' }, { Authorization: 'Bearer unrelated' }]) {
+  const invalid: Record<string, string>[] = [{}, { Cookie: 'life-okr-session=forged' }, { Authorization: 'Bearer unrelated' }];
+  for (const headers of invalid) {
     const before = queries;
     for (const write of writes) {
       const res = await write(new NextRequest('http://localhost/api/write', json({ item_name: 'x', cost: 1 }, headers)));
