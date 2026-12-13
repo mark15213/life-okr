@@ -111,6 +111,31 @@ test('discovery and resource validation reject unsafe origins and ambient author
   assert.equal((await send('authorize', { invite: key }, q)).status, 403);
 });
 
+test('Codex discovery and --oauth-resource can repeat only the expected authorization resource', async () => {
+  const verifier = opaque();
+  const params = new URLSearchParams(authorization(verifier));
+  params.append('resource', url);
+  const q = '?' + params;
+  const get = (query: string) => oauth(db, 'authorize', new Request(url + '/oauth/authorize' + query));
+  const page = await get(q);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /name="write"/);
+  const { invite: key } = await invite(db, cfg, true);
+  const form = { invite: key, write: 'yes' };
+  params.delete('resource');
+  for (const bad of ['?' + params, q + '&resource=', q + '&resource=https://other.test',
+    '?resource=https://other.test&' + q.slice(1), q + '&client_id=' + CLIENT,
+    q + '&state=' + params.get('state'), q + '&scope=' + READ]) {
+    assert.equal((await get(bad)).status, 400);
+    assert.equal((await send('authorize', form, bad)).status, 400);
+  }
+  const approved = await send('authorize', form, q);
+  assert.equal(approved.status, 303);
+  const code = new URL(approved.headers.get('location')!).searchParams.get('code')!;
+  assert.equal((await token({ grant_type: 'authorization_code', code, code_verifier: verifier,
+    redirect_uri: redirect })).status, 200);
+});
+
 const item = { date: dayWindow(1).end, tool: 'codex', source: 'account', total_tokens: 12345 };
 const write = (access: string, ...entries: object[]) => call(access, 'usage_sync', { entries });
 const read = async (access: string) => (await call(access, 'usage_summary', {})).structuredContent.entries;

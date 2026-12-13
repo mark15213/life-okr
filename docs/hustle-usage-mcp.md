@@ -26,6 +26,8 @@ mkdir -p "$HOME/.agents/skills" &&
 
 ## 连接个人 MCP
 
+准备好一次性邀请码后再发起授权。每次只保留一个登录进程和它打开的页面。若已有连接但登录中断，先停止旧进程，保留连接配置，再运行一次 `codex mcp login hustle-usage --scopes usage:read,usage:write`。不要循环执行添加或登录命令。浏览器出现错误时只记录错误名，不要转发完整授权网址。
+
 1. 在主力电脑的 Codex 里要求它连接 Hustle。客户端需要支持预注册的 OAuth 客户端和 Streamable HTTP。若手动配置，先用 `codex mcp list` 检查，仅在尚未添加 `hustle-usage` 时运行下列命令。
 
    ```sh

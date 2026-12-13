@@ -7,6 +7,16 @@ const expired = () => failure(400, 'invalid_grant');
 const unique = (params: URLSearchParams) => new Set(params.keys()).size === params.size;
 const secret = /^[A-Za-z0-9_-]{43}$/;
 
+// Codex can send both the discovered resource and its configured oauth_resource.
+// Only collapse exact matches for this service. All other fields remain singletons.
+function validAuthorizationParams(params: URLSearchParams, cfg: Config) {
+  const resources = params.getAll('resource');
+  if (!resources.length || resources.some(value => value !== cfg.resource)) return false;
+  const rest = new URLSearchParams(params);
+  rest.delete('resource');
+  return unique(rest);
+}
+
 export function metadata(kind: 'resource' | 'issuer') {
   const cfg = config();
   if (!cfg) return failure(404, 'disabled');
@@ -55,10 +65,9 @@ async function authorize(db: Query, cfg: Config, req: Request) {
   const uri = p.get('redirect_uri') ?? '';
   const challenge = p.get('code_challenge') ?? '';
   const state = p.get('state');
-  if (!unique(p) || !callback(uri) || p.get('client_id') !== CLIENT ||
+  if (!validAuthorizationParams(p, cfg) || !callback(uri) || p.get('client_id') !== CLIENT ||
       p.get('response_type') !== 'code' || p.get('code_challenge_method') !== 'S256' ||
-      !secret.test(challenge) || !state || state.length > 1024 ||
-      p.get('resource') !== cfg.resource) return bad();
+      !secret.test(challenge) || !state || state.length > 1024) return bad();
   const requested = (p.get('scope') ?? READ).split(' ');
   if (!requested.includes(READ) || requested.some(s => ![READ, WRITE].includes(s))) return failure(400, 'invalid_scope');
   if (req.method === 'GET') return consent(requested);
