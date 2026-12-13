@@ -15,7 +15,7 @@ button{background:#12365c;color:white;font-weight:600;border:0;cursor:pointer;ma
 </style></head><body><main><header>Hustle</header><h1>连接这台电脑上的 Codex</h1>
 <p>仅在你刚刚从本机发起连接时继续。此授权最长有效 30 天。你可以关闭页面取消连接。</p>
 <form method="post"><section>
-<strong>读取我的每日 Token 记录</strong><small>仅含已上报的日期、工具、来源、用量和更新时间。本浏览器也可查看个人用量页。</small>
+<strong>读取我的每日 Token 记录</strong><small>仅含已上报的日期、工具、来源、用量和更新时间。已绑定看板的账号可在登录 Hustle 后查看 AI Usage。</small>
 ${write ? '<label><input type="checkbox" name="write" value="yes"> 允许写入我的每日 Token 总量</label><small>仅支持最近 30 天的 Codex 和 Antigravity。未勾选时不会授予写入权限。</small>' : ''}
 </section><label>一次性邀请码<input type="password" name="invite" autocomplete="off" required maxlength="43" minlength="43"></label>
 <small>只填写 Hustle 发给你的邀请码。请勿填写账号密码或 API 密钥。</small>

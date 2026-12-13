@@ -11,7 +11,8 @@ import FloatingVault from '@/components/FloatingVault';
 import FloatingTasks from '@/components/FloatingTasks';
 import BackfillModal from '@/components/BackfillModal';
 import useSWR, { useSWRConfig } from 'swr';
-import type { DailyRecord, TokenUsageRow } from '@/lib/db';
+import { useDashboardTokens } from '@/lib/useDashboardTokens';
+import type { DailyRecord } from '@/lib/db';
 import { withTicktickSummed } from '@/lib/utils';
 import { usePasscode } from '@/lib/usePasscode';
 import { VAULT_EPOCH } from '@/lib/vault';
@@ -42,8 +43,7 @@ export default function Home() {
   // The vault accumulates over its whole epoch, which will outgrow the 365-row display
   // window, so it gets its own date-bounded query rather than a slice of the charts' data.
   const { data: vaultRecordsData, mutate: mutateVaultRecords } = useSWR(`/api/records?since=${VAULT_EPOCH}`, fetcher);
-  const { data: tokensData } = useSWR('/api/tokens?days=30', fetcher);
-  const tokenEntries: TokenUsageRow[] = tokensData?.entries || [];
+  const { data: tokensData, error: tokensError, mutate: refreshTokens } = useDashboardTokens(30, isAuthed);
 
   const loading = !todayData || !recordsData;
 
@@ -116,37 +116,6 @@ export default function Home() {
     const selectedRecords = displayRecords.slice(0, days);
     return selectedRecords.reduce((acc, r) => acc + (r[field] as number), 0);
   };
-
-  const tokensByDate = (() => {
-    const m = new Map<string, { claude_code: number; codex: number }>();
-    for (const e of tokenEntries) {
-      const cur = m.get(e.date) ?? { claude_code: 0, codex: 0 };
-      cur[e.tool as 'claude_code' | 'codex'] = e.total_tokens;
-      m.set(e.date, cur);
-    }
-    return m;
-  })();
-
-  const today = new Date();
-  const yyyy = today.getFullYear();
-  const mm = String(today.getMonth() + 1).padStart(2, '0');
-  const dd = String(today.getDate()).padStart(2, '0');
-  const todayKey = `${yyyy}-${mm}-${dd}`;
-  const todayClaude = tokensByDate.get(todayKey)?.claude_code ?? 0;
-  const todayCodex = tokensByDate.get(todayKey)?.codex ?? 0;
-  const todayTokens = todayClaude + todayCodex;
-
-  const sortedDailyTotals: number[] = [...tokensByDate.entries()]
-    .sort((a, b) => b[0].localeCompare(a[0]))
-    .map(([, v]) => v.claude_code + v.codex);
-  const weekTokens = sortedDailyTotals.slice(0, 7);
-  const monthTokens = sortedDailyTotals.slice(0, 30);
-  const tokensWeeklyAverage = weekTokens.length
-    ? Math.round(weekTokens.reduce((a, b) => a + b, 0) / weekTokens.length)
-    : 0;
-  const tokensMonthlyAverage = monthTokens.length
-    ? Math.round(monthTokens.reduce((a, b) => a + b, 0) / monthTokens.length)
-    : 0;
 
   const loadingView = (
       <div className="min-h-screen flex items-center justify-center bg-zinc-50">
@@ -225,11 +194,9 @@ export default function Home() {
             monthlyTotal={calculateTotal('tasks_completed', 30)}
           />
           <TokenCard
-            todayTotal={todayTokens}
-            todayClaude={todayClaude}
-            todayCodex={todayCodex}
-            weeklyAverage={tokensWeeklyAverage}
-            monthlyAverage={tokensMonthlyAverage}
+            feed={tokensError ? undefined : tokensData}
+            failed={Boolean(tokensError)}
+            onRetry={() => void refreshTokens()}
           />
         </div>
 

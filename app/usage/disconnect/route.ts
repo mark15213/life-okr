@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     return failure(403, 'forbidden');
   }
   return new Response(null, { status: 303, headers: {
-    Location: cfg.origin + '/usage', 'Cache-Control': 'no-store',
+    Location: cfg.origin + '/#ai-usage', 'Cache-Control': 'no-store',
     'Set-Cookie': COOKIE + '=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0',
   } });
 }

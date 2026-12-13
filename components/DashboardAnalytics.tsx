@@ -8,7 +8,7 @@ import {
 import {
     format, startOfWeek, endOfWeek, subWeeks, parseISO, isSameWeek
 } from 'date-fns';
-import { DailyRecord } from '@/lib/db';
+import type { ChartDay } from '@/lib/usage/dashboard';
 import { motion } from 'framer-motion';
 import {
     TrendingUp, TrendingDown, Minus, Timer,
@@ -22,17 +22,15 @@ import PeriodicBarChart from './PeriodicBarChart';
 type MetricKey = 'focus' | 'tasks' | 'exercises' | 'tokens';
 type DeepDiveTab = 'chart' | 'table';
 
-type DailyRecordWithTokens = DailyRecord & { total_tokens?: number };
-
 interface DashboardAnalyticsProps {
-    records: DailyRecordWithTokens[];
+    records: ChartDay[];
 }
 
 const METRICS_CONFIG: Record<MetricKey, {
     label: string;
     color: string;
     icon: typeof Timer;
-    extractValue: (r: DailyRecord) => number;
+    extractValue: (r: ChartDay) => number;
     metricLabel: string;
     chartTitle: string;
     formatValue: (v: number) => string;
@@ -72,7 +70,7 @@ const METRICS_CONFIG: Record<MetricKey, {
         label: 'AI Tokens',
         color: '#ec4899',
         icon: Sparkles,
-        extractValue: (r) => (r as DailyRecordWithTokens).total_tokens ?? 0,
+        extractValue: (r) => r.total_tokens,
         metricLabel: 'tokens',
         chartTitle: 'AI Token Usage',
         formatValue: formatTokens,
@@ -148,7 +146,7 @@ function WeeklyTrendTooltip({ active, payload, label }: any) {
 }
 
 // Daily detail table for selected week
-function WeeklyDetailTable({ records, weekOffset }: { records: DailyRecordWithTokens[]; weekOffset: number }) {
+function WeeklyDetailTable({ records, weekOffset }: { records: ChartDay[]; weekOffset: number }) {
     const today = new Date();
     const targetWeekStart = startOfWeek(subWeeks(today, weekOffset), { weekStartsOn: 0 });
 

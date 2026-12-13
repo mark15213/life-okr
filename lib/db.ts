@@ -140,7 +140,8 @@ export async function getCumulativePushupBalance(): Promise<number> {
 
 export interface TokenUsageRow {
   date: string;
-  tool: 'claude_code' | 'codex';
+  tool: 'claude_code' | 'codex' | 'antigravity';
+  source?: 'account' | 'local';
   total_tokens: number;
   updated_at: Date;
 }
@@ -150,10 +151,11 @@ export async function getTokenUsage(days: number = 30): Promise<TokenUsageRow[]>
     throw new Error('Days parameter must be a positive integer');
   }
   try {
+    const today = todayInAppTz();
     const rows = await sql`
-      SELECT date, tool, total_tokens, updated_at
+      SELECT to_char(date, 'YYYY-MM-DD') AS date, tool, total_tokens, updated_at
       FROM token_usage
-      WHERE date >= CURRENT_DATE - (${days}::int - 1)
+      WHERE date BETWEEN ${today}::date - (${days}::int - 1) AND ${today}::date
       ORDER BY date DESC, tool ASC
     `;
     return rows.map((r) => ({

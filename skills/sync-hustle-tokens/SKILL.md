@@ -39,4 +39,4 @@ codex mcp add hustle-usage --url https://hustle.myhustle.hk/api/mcp --oauth-clie
 
 每个日期与工具只取一个非负整数日累计值。仅发送 `entries`，每行严格限定为 `date`（YYYY-MM-DD）、`tool`（codex 或 antigravity）、`source`（account 或 local）、`total_tokens`。不要发送原始 JSON、姓名、账号、设备、项目、聊天、密钥或路径。没有可用行时跳过写入。
 
-调用 `usage_sync` 后，按 `updated` 和 `unchanged_or_protected` 报告实际更新条数和未变或受保护的合计条数。若有读取权限，用 `usage_summary` 对照日期、工具、来源与总量。仅凭合计条数无法判断每行的具体状态。说明来源与缺失日期。说明本机覆盖范围和当天尚未结束。出现异常时区分已写入、待核实与未写入。提示授权浏览器可在 [个人用量页](https://hustle.myhustle.hk/usage) 查看记录或撤销连接。
+调用 `usage_sync` 后，按 `updated` 和 `unchanged_or_protected` 报告实际更新条数和未变或受保护的合计条数。若有读取权限，用 `usage_summary` 对照日期、工具、来源与总量。仅凭合计条数无法判断每行的具体状态。说明来源与缺失日期。说明本机覆盖范围和当天尚未结束。出现异常时区分已写入、待核实与未写入。已绑定 Hustle 看板的用户可在登录后通过[首页 AI Usage](https://hustle.myhustle.hk/#ai-usage) 的 Details 核对每日明细。看板还会保留其他工具和未覆盖日期的旧记录。

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { BarChart, Bar, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { format, subDays, subWeeks, subMonths, startOfWeek, endOfWeek, startOfMonth, endOfMonth, isWithinInterval, parseISO } from 'date-fns';
-import { DailyRecord } from '@/lib/db';
+import type { ChartDay } from '@/lib/usage/dashboard';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -11,11 +11,11 @@ import { cn } from '@/lib/utils';
 export type TimePeriod = 'Day' | 'Week' | 'Month';
 
 interface PeriodicBarChartProps {
-    records: DailyRecord[];
+    records: ChartDay[];
     title: string;
     metricLabel: string;
     icon: LucideIcon;
-    extractValue: (record: DailyRecord) => number;
+    extractValue: (record: ChartDay) => number;
     color?: string; // Hex color for the bars
 }
 

@@ -264,3 +264,51 @@ test('bind the serialized batch as PostgreSQL text even with a JSON-aware driver
   };
   assert.equal((await syncUsage(checked, owner, [{ ...item, tool: 'codex', source: 'account' }]))?.updated, 1);
 });
+
+test('the signed-in dashboard overlays only its bound owner, across devices, without doubling legacy counts', async () => {
+  const { dashboardFeed } = await import('./usage/dashboard-feed');
+  const { createAuthSessionCookie, AUTH_COOKIE_NAME } = await import('./auth');
+  const a = await connect(), b = await connect();
+  await write(a.access, item, { ...item, tool: 'antigravity', source: 'local', total_tokens: 55 });
+  await write(b.access, { ...item, total_tokens: 777777 });
+  const date = item.date;
+  const older = dayWindow(2).start;
+  const updated_at = new Date();
+  const legacy = [
+    { date, tool: 'codex' as const, total_tokens: 99999, updated_at },
+    { date, tool: 'claude_code' as const, total_tokens: 210, updated_at },
+    { date: older, tool: 'codex' as const, total_tokens: 270, updated_at },
+  ];
+  const prev = process.env.HUSTLE_DASHBOARD_OWNER_ID;
+  const secret = process.env.DASHBOARD_AUTH_SECRET;
+  try {
+    process.env.DASHBOARD_AUTH_SECRET = 'dashboard-test-only';
+    const auth = createAuthSessionCookie()!;
+    const request = (cookie: string) => new Request(origin + '/api/tokens?owner_id=' + b.owner,
+      { headers: { Cookie: AUTH_COOKIE_NAME + '=' + cookie } });
+    const unlocked = request(auth.value);
+    delete process.env.HUSTLE_DASHBOARD_OWNER_ID;
+    assert.deepEqual((await dashboardFeed(db, unlocked, 30, legacy, a.browser)).entries, legacy);
+    process.env.HUSTLE_DASHBOARD_OWNER_ID = a.owner;
+    for (const value of ['', 'forged']) {
+      assert.deepEqual((await dashboardFeed(db, request(value), 30, legacy, a.browser)).entries, legacy);
+    }
+    const feed = await dashboardFeed(db, unlocked, 30, legacy, a.browser);
+    assert.equal(feed.canDisconnect, true);
+    assert.deepEqual(feed.entries.map(row => [row.date, row.tool, row.total_tokens]), [
+      [date, 'antigravity', 55], [date, 'claude_code', 210], [date, 'codex', 12345], [older, 'codex', 270],
+    ]);
+    for (const browser of [undefined, b.browser]) {
+      const other = await dashboardFeed(db, unlocked, 30, legacy, browser);
+      assert.deepEqual(other.entries, feed.entries);
+      assert.equal(other.canDisconnect, false);
+    }
+    assert.equal(legacy[0].total_tokens, 99999);
+    assert.equal((await read(b.access))[0].total_tokens, 777777);
+  } finally {
+    if (prev === undefined) delete process.env.HUSTLE_DASHBOARD_OWNER_ID;
+    else process.env.HUSTLE_DASHBOARD_OWNER_ID = prev;
+    if (secret === undefined) delete process.env.DASHBOARD_AUTH_SECRET;
+    else process.env.DASHBOARD_AUTH_SECRET = secret;
+  }
+});

@@ -5,12 +5,13 @@ import Link from 'next/link';
 import DashboardAnalytics from '@/components/DashboardAnalytics';
 import CategoryBreakdown from '@/components/CategoryBreakdown';
 import BackfillModal from '@/components/BackfillModal';
-import type { DailyRecord, TokenUsageRow } from '@/lib/db';
+import type { DailyRecord } from '@/lib/db';
+import { chartDays } from '@/lib/usage/dashboard';
+import { useDashboardTokens } from '@/lib/useDashboardTokens';
+import { usePasscode } from '@/lib/usePasscode';
 import { withTicktickSummed } from '@/lib/utils';
 import { ArrowLeft } from 'lucide-react';
 import useSWR from 'swr';
-
-type DailyRecordWithTokens = DailyRecord & { total_tokens: number };
 
 export default function AnalyticsPage() {
     const fetcher = async (url: string) => {
@@ -19,25 +20,11 @@ export default function AnalyticsPage() {
         return res.json();
     };
     const { data: recordsData, mutate } = useSWR('/api/records?days=365', fetcher);
-    const { data: tokensData, mutate: mutateTokens } = useSWR('/api/tokens?days=365', fetcher);
-
-    const loading = !recordsData || !tokensData;
-
-    // Memoized so the two consumers below don't each recompute on every render. The `|| []`
-    // fallbacks live inside the callback on purpose — hoisting them would mint a fresh array
-    // identity every pass and defeat the memo (and the consumers' own memos with it).
-    const records: DailyRecordWithTokens[] = useMemo(() => {
-      const baseRecords: DailyRecord[] = recordsData?.records || [];
-      const tokenEntries: TokenUsageRow[] = tokensData?.entries || [];
-      const tokensByDate = new Map<string, number>();
-      for (const e of tokenEntries) {
-        tokensByDate.set(e.date, (tokensByDate.get(e.date) ?? 0) + e.total_tokens);
-      }
-      return baseRecords.map((r) => ({
-        ...withTicktickSummed(r),
-        total_tokens: tokensByDate.get(r.date) ?? 0,
-      }));
-    }, [recordsData, tokensData]);
+    const { isAuthed } = usePasscode();
+    const { data: tokensData, error: tokensError, mutate: mutateTokens } = useDashboardTokens(365, isAuthed);
+    const loading = !recordsData || (!tokensData && !tokensError);
+    const records: DailyRecord[] = useMemo(() => (recordsData?.records || []).map(withTicktickSummed), [recordsData]);
+    const chartRecords = useMemo(() => chartDays(records, tokensData?.entries || []), [records, tokensData]);
 
     // Backfill can write tokens as well as daily_records, so both sources have to
     // revalidate — refreshing only the records would leave a backfilled token total invisible.
@@ -79,7 +66,11 @@ export default function AnalyticsPage() {
                 </header>
 
                 <div className="w-full space-y-8">
-                    <DashboardAnalytics records={records} />
+                    {tokensError ? (
+                        <button className="text-sm text-zinc-600 underline" onClick={() => void mutateTokens()}>
+                            Unable to load AI usage. Retry
+                        </button>
+                    ) : <DashboardAnalytics records={chartRecords} />}
                     <CategoryBreakdown records={records} />
                 </div>
             </div>

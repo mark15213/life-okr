@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
-import { getTokenUsage, upsertTokenUsage, TokenUsageRow } from '@/lib/db';
+import { hasValidAuthSession } from '@/lib/auth';
+import { getTokenUsage, upsertTokenUsage } from '@/lib/db';
+import { COOKIE } from '@/lib/usage/common';
+import { query } from '@/lib/usage/database';
+import { dashboardFeed } from '@/lib/usage/dashboard-feed';
+import { dayWindow } from '@/lib/usage/records';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,6 +80,10 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  // The reporter authenticates separately on POST, including on private deployments.
+  if (process.env.HUSTLE_PRIVATE === '1' && !hasValidAuthSession(request)) {
+    return new NextResponse(null, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
   try {
     const daysParam = request.nextUrl.searchParams.get('days') ?? '30';
     const days = parseInt(daysParam, 10);
@@ -84,8 +93,10 @@ export async function GET(request: NextRequest) {
     if (days > MAX_DAYS) {
       return NextResponse.json({ error: `days must not exceed ${MAX_DAYS}` }, { status: 400 });
     }
-    const rows: TokenUsageRow[] = await getTokenUsage(days);
-    return NextResponse.json({ entries: rows }, { headers: { 'Cache-Control': 'no-store' } });
+    const feed = await dashboardFeed(query, request, days, await getTokenUsage(days), request.cookies.get(COOKIE)?.value);
+    return NextResponse.json({ ...feed, today: dayWindow(1).end }, {
+      headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
+    });
   } catch (error) {
     console.error('Error in GET /api/tokens:', error);
     return NextResponse.json({ error: 'failed to fetch token usage' }, { status: 500 });

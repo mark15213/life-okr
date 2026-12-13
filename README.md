@@ -24,7 +24,7 @@
 
 ### 🤖 AI Token 使用量
 
-用 [Hustle 用量同步](skills/sync-hustle-tokens/SKILL.md) 在本机 Codex 预览 Codex 账号和 Antigravity 本机的每日用量。按[安装与授权指南](docs/hustle-usage-mcp.md)连接个人 MCP 后，可在[个人页](https://hustle.myhustle.hk/usage)查看已同步的记录。
+用 [Hustle 用量同步](skills/sync-hustle-tokens/SKILL.md) 在本机 Codex 预览 Codex 账号和 Antigravity 本机的每日用量。按[安装与授权指南](docs/hustle-usage-mcp.md)连接个人 MCP 并绑定看板后，在[首页 AI Usage](https://hustle.myhustle.hk/#ai-usage) 查看当日总量与明细，Analytics 使用同一份数据。
 
 原看板的采集方式仍可独立使用。
 
