@@ -1,0 +1,20 @@
+interface:
+  display_name: Hustle 用量同步
+  short_description: 通过个人授权查询或同步 Codex 和 Antigravity 每日 Token 总量
+  default_prompt: 用 $sync-hustle-tokens 预览最近 7 天的 Token 统计，显示每项来源和缺失日期。
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+dependencies:
+  tools:
+  - type: mcp
+    value: hustle-usage
+    description: Hustle 个人用量
+    transport: streamable_http
+    url: https://hustle.myhustle.hk/api/mcp
+policy:
+  allow_implicit_invocation: false
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas

@@ -2,9 +2,31 @@
 
 在 Codex 中使用「Hustle 用量同步」预览或同步 Codex 与 Antigravity 的每日 Token 数。个人数据独立保存在 `hustle_private_usage`，不进入公开看板。旧的 `/api/tokens`、看板口令和历史数据保持原有行为。
 
-## 使用者
+## 在 Mac 上安装
 
-1. 在技能目录里启用分享给你的「Hustle 用量同步」。在主力电脑的 Codex 里要求它连接 Hustle。客户端需要支持预注册的 OAuth 客户端和 Streamable HTTP。若手动配置，在 Codex CLI 中运行一次下列命令。
+将下面这段发给主力 Mac 上的 Codex，即可从[仓库目录](../skills/sync-hustle-tokens)安装。无需手动下载单个文件。
+
+```text
+请从 https://github.com/mark15213/life-okr/tree/main/skills/sync-hustle-tokens
+安装 sync-hustle-tokens 到本机用户目录 ~/.agents/skills/sync-hustle-tokens/。
+保留 SKILL.md、agents/openai.yaml 和 assets/icon.svg 的相对路径。
+若已有同名技能，先比对并报告差异，不要覆盖。安装后检查文件是否齐全。
+这次只安装技能，不连接 MCP、不读取或上传用量、不创建定时任务。
+```
+
+如果已经在本地检出了最新的 `main`，也可在仓库根目录用以下命令安装。目标路径已存在时会停止，保留原文件。
+
+```sh
+mkdir -p "$HOME/.agents/skills" &&
+  mkdir "$HOME/.agents/skills/sync-hustle-tokens" &&
+  cp -R skills/sync-hustle-tokens/. "$HOME/.agents/skills/sync-hustle-tokens/"
+```
+
+在本机 Codex 新开会话，输入 `$sync-hustle-tokens` 查看能否选中。可以先说「用 $sync-hustle-tokens 预览昨天的 Codex 账号和 Antigravity 本机 Token，缺失就跳过，不上报」。预览无需 Hustle 授权，读取 Antigravity 需要本机已有 CodexBar 和可用历史。
+
+## 连接个人 MCP
+
+1. 在主力电脑的 Codex 里要求它连接 Hustle。客户端需要支持预注册的 OAuth 客户端和 Streamable HTTP。若手动配置，先用 `codex mcp list` 检查，仅在尚未添加 `hustle-usage` 时运行下列命令。
 
    ```sh
    codex mcp add hustle-usage --url https://hustle.myhustle.hk/api/mcp --oauth-client-id hustle-codex --oauth-resource https://hustle.myhustle.hk/api/mcp

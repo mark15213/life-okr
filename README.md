@@ -23,6 +23,11 @@
 - 查看本周/本月完成任务总数
 
 ### 🤖 AI Token 使用量
+
+用 [Hustle 用量同步](skills/sync-hustle-tokens/SKILL.md) 在本机 Codex 预览 Codex 账号和 Antigravity 本机的每日用量。按[安装与授权指南](docs/hustle-usage-mcp.md)连接个人 MCP 后，可在[个人页](https://hustle.myhustle.hk/usage)查看已同步的记录。
+
+原看板的采集方式仍可独立使用。
+
 - 自动统计本地 Claude Code 和 Codex CLI 的每日 token 消耗
 - 通过本地后台脚本扫描 `~/.claude/projects` 和 `~/.codex/sessions`，POST 到 `/api/tokens`
 - 查看本周/本月平均
