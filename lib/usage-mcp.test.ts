@@ -9,7 +9,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { CLIENT, config, hash, invite, opaque, READ, WRITE, type Query } from './usage/common';
 import { browserOwner, disconnect } from './usage/browser';
 import { metadata, oauth } from './usage/oauth';
-import { dayWindow } from './usage/records';
+import { dayWindow, syncUsage } from './usage/records';
 import { handleMcp } from './usage/server';
 
 const origin = 'https://hustle.test';
@@ -228,4 +228,14 @@ test('MCP SDK client discovers OAuth, signs in, refreshes, syncs and reads throu
   } finally {
     await client.close();
   }
+});
+
+test('bind the serialized batch as PostgreSQL text even with a JSON-aware driver', async () => {
+  const { owner } = await connect();
+  const checked: Query = async (sql, values) => {
+    const { queryParams } = await pg.describeQuery(sql);
+    assert.equal(queryParams[1].dataTypeID, 25, 'postgres.js would stringify JSONB input twice');
+    return db(sql, values);
+  };
+  assert.equal((await syncUsage(checked, owner, [{ ...item, tool: 'codex', source: 'account' }]))?.updated, 1);
 });

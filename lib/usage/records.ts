@@ -39,11 +39,12 @@ export async function syncUsage(db: Query, owner: string, entries: Entry[]) {
     if (seen.has(key) || item.date < start || item.date > end) return null;
     seen.add(key);
   }
+  // Bind the JSON string as text so postgres.js does not encode it a second time.
   // One statement for the entire batch. Partial local scans cannot erase a
   // complete report. An account report supersedes a local subtotal. Both are client claims.
   const rows = await db(`INSERT INTO hustle_private_usage AS old (owner_id, day, tool, source, total_tokens)
     SELECT $1, x.date, x.tool, x.source, x.total_tokens
-    FROM jsonb_to_recordset($2::jsonb) AS x(date date, tool text, source text, total_tokens bigint)
+    FROM jsonb_to_recordset($2::text::jsonb) AS x(date date, tool text, source text, total_tokens bigint)
     ORDER BY x.date, x.tool
     ON CONFLICT (owner_id, day, tool) DO UPDATE
       SET total_tokens=excluded.total_tokens, source=excluded.source, updated_at=now()
