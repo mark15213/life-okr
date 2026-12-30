@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
  * GET  /api/state/focus-session  → { value: FocusSession | null,   version, updatedAt }
  * PUT  same paths, body { value, ifVersion? } → the stored row, or 409 when ifVersion is stale.
  *
- * Gated in both directions: the queue mirrors TickTick task ids and the session names tasks,
+ * Gated in both directions: the queue holds task ids and the session names tasks,
  * so reads leak the same thing the tasks route protects.
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {

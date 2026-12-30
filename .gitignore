@@ -42,3 +42,6 @@ next-env.d.ts
 
 # ticktick session cache (contains login token)
 .ticktick-session.json
+
+# Built Mac app
+mac/reminders-bridge/build/

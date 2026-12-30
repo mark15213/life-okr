@@ -6,7 +6,7 @@ import useSWR from 'swr';
 /**
  * The one priority order every client shares, held in `app_state` under `queue-order`.
  *
- * TickTick has no notion of "my order", so the dashboard, the desktop client and the iPhone
+ * Apple Reminders exposes no usable "my order", so the dashboard, the desktop client and the iPhone
  * agree on one through this key instead. Dragging a row in the panel's All tab is what the
  * iOS Focus queue reads on its next sync — see ios/Hustle/Focus/FocusStore.swift.
  *

@@ -1,11 +1,28 @@
-import {
-  buildListKeyByProjectId,
-  buildProjectIdByListKey,
-  type ProjectProfile,
-  type TaskListKey,
-} from './lists';
-import { buildClosePayload, type TaskOutcome } from './payloads';
-import { isOpenTask, type RawTickTickTask } from './tasks';
+/**
+ * Read-only TickTick access, kept solely for scripts/import-ticktick.ts. Nothing the app
+ * serves talks to TickTick; this folder can go once the import has been run.
+ */
+import type { TaskListKey } from '../tasks/lists';
+import { buildListKeyByProjectId, type ProjectProfile } from './projects';
+
+/** The subset of TickTick's task object the import reads. */
+export interface RawTickTickTask {
+  id: string;
+  title?: string | null;
+  content?: string | null;
+  projectId?: string | null;
+  status?: number;
+  deleted?: number;
+  priority?: number;
+  dueDate?: string | null;
+  isAllDay?: boolean | null;
+  completedTime?: string | null;
+  repeatFlag?: string | null;
+}
+
+export function isOpenTask(task: RawTickTickTask): boolean {
+  return task.status === 0 && !task.deleted;
+}
 
 const API_BASE = 'https://api.ticktick.com/api/v2';
 
@@ -101,7 +118,6 @@ export interface TickTickSnapshot {
   /** Every open (not completed, not deleted) task in the account. */
   openTasks: RawTickTickTask[];
   listKeyByProjectId: Map<string, TaskListKey>;
-  projectIdByListKey: Map<TaskListKey, string>;
   /** projectId → the list name as TickTick spells it. Focus sessions are keyed by name. */
   projectNameById: Map<string, string>;
 }
@@ -126,7 +142,6 @@ export async function fetchSnapshot(cookie: string): Promise<TickTickSnapshot> {
   return {
     openTasks: (body?.syncTaskBean?.update ?? []).filter(isOpenTask),
     listKeyByProjectId: buildListKeyByProjectId(profiles, inboxId),
-    projectIdByListKey: buildProjectIdByListKey(profiles, inboxId),
     projectNameById,
   };
 }
@@ -157,60 +172,4 @@ export async function fetchCompletedTasks(
     `&to=${encodeURIComponent(to)}&limit=${limit}`;
   const body = await request(cookie, path);
   return Array.isArray(body) ? body : [];
-}
-
-export async function createTask(
-  cookie: string,
-  payload: Record<string, unknown>
-): Promise<void> {
-  await request(cookie, '/batch/task', {
-    method: 'POST',
-    body: JSON.stringify({ add: [payload], update: [], delete: [], addAttachments: [] }),
-  });
-}
-
-/**
- * Close a task — done, or won't do. The batch endpoint replaces rather than patches, so the
- * task is read back first: sending a hand-built stub would blank out its content, tags and
- * reminders. Reading it back is also what makes `TaskNotFoundError` meaningful — a task that
- * is no longer open cannot be closed twice.
- */
-export async function closeTask(
-  cookie: string,
-  taskId: string,
-  outcome: TaskOutcome,
-  closedAt: Date
-): Promise<RawTickTickTask> {
-  const snapshot = await fetchSnapshot(cookie);
-  const task = snapshot.openTasks.find((t) => t.id === taskId);
-  if (!task) throw new TaskNotFoundError(taskId);
-
-  await request(cookie, '/batch/task', {
-    method: 'POST',
-    body: JSON.stringify({
-      add: [],
-      update: [buildClosePayload(task, outcome, closedAt)],
-      delete: [],
-      addAttachments: [],
-    }),
-  });
-
-  return task;
-}
-
-export class TaskNotFoundError extends Error {
-  constructor(taskId: string) {
-    super(`Task ${taskId} is not an open task in TickTick (already done, or deleted).`);
-    this.name = 'TaskNotFoundError';
-  }
-}
-
-export async function postFocusSession(
-  cookie: string,
-  payload: Record<string, unknown>
-): Promise<void> {
-  await request(cookie, '/batch/pomodoro', {
-    method: 'POST',
-    body: JSON.stringify({ add: [payload], update: [] }),
-  });
 }

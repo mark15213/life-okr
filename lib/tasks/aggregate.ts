@@ -3,7 +3,7 @@ import type { DayRange } from './day';
 export const CATEGORIES = ['work', 'study', 'hustle', 'life', 'uncategorized'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** Categories that carry a real TickTick list behind them, in stable tie-break order. */
+/** Categories that carry a real list behind them, in stable tie-break order. */
 const NAMED_CATEGORIES = ['work', 'study', 'hustle', 'life'] as const;
 
 export type CategoryTotals = Record<Category, number>;
@@ -18,7 +18,7 @@ export function emptyCategoryTotals(): CategoryTotals {
 }
 
 /**
- * Map a TickTick list name onto one of our categories. The user's four lists are
+ * Map a list name onto one of our categories. The user's four lists are
  * literally named Work / Study / Hustle / Life; anything else — Inbox (which the API
  * localizes, e.g. "收集箱" vs "Inbox"), or any list we don't know — falls through to
  * `uncategorized`, so Inbox needs no special case.
@@ -31,14 +31,14 @@ export function categoryFromProjectName(name: string | null | undefined): Catego
   return 'uncategorized';
 }
 
-export interface TickTickTask {
+export interface CompletedTask {
   status: number;
   completedTime: string | null;
   projectId?: string;
 }
 
 /** One task worked on inside a focus session. Note: no `projectId` here — only the name. */
-export interface TickTickPomodoroTask {
+export interface FocusRecordTask {
   taskId?: string;
   title?: string;
   projectName?: string | null;
@@ -46,11 +46,11 @@ export interface TickTickPomodoroTask {
   endTime?: string | null;
 }
 
-export interface TickTickPomodoro {
+export interface FocusRecord {
   startTime: string;
   endTime: string;
   pauseDuration?: number; // seconds paused mid-session
-  tasks?: TickTickPomodoroTask[];
+  tasks?: FocusRecordTask[];
 }
 
 /**
@@ -62,7 +62,7 @@ export interface TickTickPomodoro {
  * if a future change starts filtering on `status`/`type`/`adjustTime`, it cannot be
  * applied to one path and not the other, which would break the reconciliation invariant.
  */
-function sessionSecondsInRange(p: TickTickPomodoro, range: DayRange): number | null {
+function sessionSecondsInRange(p: FocusRecord, range: DayRange): number | null {
   const startMs = new Date(p.startTime).getTime();
   const endMs = new Date(p.endTime).getTime();
   if (Number.isNaN(startMs) || Number.isNaN(endMs)) return null;
@@ -78,7 +78,7 @@ function sessionSecondsInRange(p: TickTickPomodoro, range: DayRange): number | n
  * `new Date(null).getTime()` is 0, not NaN — a still-running entry with `endTime: null`
  * would otherwise produce a weight around -1.8e12 and poison the whole normalization.
  */
-function entryWeights(entries: TickTickPomodoroTask[]): number[] {
+function entryWeights(entries: FocusRecordTask[]): number[] {
   return entries.map((e) => {
     const s = new Date(e.startTime ?? '').getTime();
     const t = new Date(e.endTime ?? '').getTime();
@@ -89,7 +89,7 @@ function entryWeights(entries: TickTickPomodoroTask[]): number[] {
 
 /** Share one session's seconds across its tasks, accumulating into `acc`. */
 function splitSessionSeconds(
-  p: TickTickPomodoro,
+  p: FocusRecord,
   seconds: number,
   acc: Map<Category, number>
 ): void {
@@ -147,7 +147,7 @@ function apportion(total: number, weights: CategoryTotals): CategoryTotals {
   return out;
 }
 
-export function countCompletedTasksToday(tasks: TickTickTask[], range: DayRange): number {
+export function countCompletedTasksToday(tasks: CompletedTask[], range: DayRange): number {
   let count = 0;
   for (const t of tasks) {
     if (t.status !== 2) continue;
@@ -159,7 +159,7 @@ export function countCompletedTasksToday(tasks: TickTickTask[], range: DayRange)
   return count;
 }
 
-export function sumFocusMinutesToday(pomodoros: TickTickPomodoro[], range: DayRange): number {
+export function sumFocusMinutesToday(pomodoros: FocusRecord[], range: DayRange): number {
   let totalSeconds = 0;
   for (const p of pomodoros) {
     const seconds = sessionSecondsInRange(p, range);
@@ -174,7 +174,7 @@ export function sumFocusMinutesToday(pomodoros: TickTickPomodoro[], range: DayRa
  * filter as `countCompletedTasksToday`, so `total` is identical to it on the same input.
  */
 export function countCompletedTasksByCategory(
-  tasks: TickTickTask[],
+  tasks: CompletedTask[],
   range: DayRange,
   projectIdToCategory: Map<string, Category>
 ): CategorizedTotal {
@@ -200,7 +200,7 @@ export function countCompletedTasksByCategory(
  * always bit-identical to `sumFocusMinutesToday` and the parts always sum back to it.
  */
 export function sumFocusMinutesByCategory(
-  pomodoros: TickTickPomodoro[],
+  pomodoros: FocusRecord[],
   range: DayRange
 ): CategorizedTotal {
   const secondsByCategory = new Map<Category, number>();

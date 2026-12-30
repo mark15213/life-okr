@@ -11,12 +11,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test scripts/lib/*.test.ts lib/*.test.ts lib/ticktick/*.test.ts",
+    "test": "tsx --test scripts/lib/*.test.ts lib/*.test.ts lib/tasks/*.test.ts lib/ticktick/*.test.ts",
     "setup-db": "tsx scripts/setup-db.ts",
     "migrate-category-stats": "tsx scripts/migrate-add-category-stats.ts",
     "migrate-app-state": "tsx scripts/migrate-add-app-state.ts",
     "report-tokens": "tsx scripts/report-tokens.ts",
-    "sync-ticktick": "tsx scripts/sync-ticktick.ts",
+    "migrate-tasks": "tsx scripts/migrate-add-tasks.ts",
+    "import-ticktick": "tsx scripts/import-ticktick.ts",
     "usage-admin": "node --import tsx scripts/usage-admin.ts"
   },
   "dependencies": {

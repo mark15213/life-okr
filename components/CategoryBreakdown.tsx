@@ -9,7 +9,7 @@ import { format, startOfWeek, endOfWeek, subWeeks, parseISO } from 'date-fns';
 import { motion } from 'framer-motion';
 import { Layers, Timer, CheckCircle2, Trophy } from 'lucide-react';
 import type { DailyRecord, CategoryStatRow, CategoryKey } from '@/lib/db';
-import { TASK_LISTS } from '@/lib/ticktick/lists';
+import { TASK_LISTS } from '@/lib/tasks/lists';
 import { cn } from '@/lib/utils';
 
 type CategoryMetric = 'focus' | 'tasks';
@@ -35,7 +35,7 @@ const CATEGORY_META: Array<{ key: CategoryKey; label: string; color: string }> =
 ];
 
 /**
- * The four categories that come from a real TickTick list. Uncategorized is NOT here on
+ * The four categories that come from a real task list. Uncategorized is NOT here on
  * purpose: it is derived as `total − these four`, never read from its stored row.
  *
  * The stored uncategorized row is already inside `focus_minutes_ticktick`, so subtracting

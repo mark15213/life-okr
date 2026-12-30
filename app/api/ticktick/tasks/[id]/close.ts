@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hasValidAuthSession } from '@/lib/auth';
-import { closeTask } from '@/lib/ticktick/client';
-import { tickTickErrorResponse } from '@/lib/ticktick/http';
-import { type TaskOutcome } from '@/lib/ticktick/payloads';
-import { resolveTickTickCookie } from '@/lib/ticktick/session';
+import { taskErrorResponse } from '@/lib/tasks/http';
+import { transaction } from '@/lib/tasks/query';
+import { closeTask, type TaskOutcome } from '@/lib/tasks/store';
 
 /**
  * The body behind both `POST .../complete` and `POST .../wont-do`.
@@ -11,11 +10,10 @@ import { resolveTickTickCookie } from '@/lib/ticktick/session';
  * Two routes rather than one route with an outcome in the body: the outcome is not a
  * parameter of the request so much as which request it is, and a mistyped body field would
  * otherwise silently fall back to whichever outcome the default happened to be — the one
- * mistake here that quietly rewrites history, since only `status === 2` scores as work done.
+ * mistake here that quietly rewrites history, since only a completed task scores as work done.
  *
- * Nothing is written to the dashboard database either way. The change goes to TickTick only
- * and comes back through the existing sync — writing both would count the task twice, once
- * in `tasks_completed` and once in `tasks_completed_ticktick`.
+ * The day's total is rebuilt from the tasks table rather than incremented, so it must not also
+ * be written to `tasks_completed`: that column holds manual entries and the two are summed.
  */
 export async function closeTaskRoute(
   request: NextRequest,
@@ -32,9 +30,9 @@ export async function closeTaskRoute(
   }
 
   try {
-    const task = await closeTask(await resolveTickTickCookie(), id, outcome, new Date());
-    return NextResponse.json({ closed: { id: task.id, title: task.title ?? '', outcome } });
+    const task = await transaction((db) => closeTask(db, id, outcome, new Date()));
+    return NextResponse.json({ closed: { id: task.id, title: task.title, outcome } });
   } catch (error) {
-    return tickTickErrorResponse(error);
+    return taskErrorResponse(error);
   }
 }

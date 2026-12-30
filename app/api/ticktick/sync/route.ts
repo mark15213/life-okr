@@ -1,31 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hasValidAuthSession } from '@/lib/auth';
-import { upsertTicktickSync } from '@/lib/db';
-import { tickTickErrorResponse } from '@/lib/ticktick/http';
-import { resolveTickTickCookie } from '@/lib/ticktick/session';
-import { APP_TZ, syncWindow } from '@/lib/ticktick/sync';
+import { taskErrorResponse } from '@/lib/tasks/http';
+import { transaction } from '@/lib/tasks/query';
+import { recomputeRecent } from '@/lib/tasks/stats';
 
 export const dynamic = 'force-dynamic';
 
-/**
- * Two days by default. A pomodoro that runs across midnight belongs to the day it started
- * on, so finishing one at 00:15 has to be able to update yesterday's row.
- */
+/** Two days: a pomodoro running across midnight belongs to the day it started on. */
 const DEFAULT_DAYS = 2;
 const MAX_DAYS = 7;
 
 /**
- * Recompute the recent days from TickTick and store the result.
+ * Rebuild the recent days' totals from Hustle's own tables. Every write already does this for
+ * the day it touches; clients still call here after one, and it is harmless to repeat.
  *
- * This exists because the laptop cron is not a dependable courier: it only runs on one
- * machine, on a 15-minute timer, and only while that machine is awake with working DNS.
- * Focus started from the web needs to reach the dashboard without waiting on any of that.
- *
- * Calling this repeatedly is harmless, and that is the design rather than a happy accident.
- * It never adds anything — it recomputes each day's total from TickTick and overwrites the
- * stored value, so running it twice, or from two machines at once, lands on the same number
- * the laptop's cron would have written. An endpoint that added a delta could double-count;
- * this one cannot.
+ * The `/api/ticktick` prefix is historical. Installed desktop and iOS builds call these paths,
+ * so they keep their names although TickTick is no longer behind them.
  */
 export async function POST(request: NextRequest) {
   if (!hasValidAuthSession(request)) {
@@ -43,22 +33,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await syncWindow({
-      cookie: await resolveTickTickCookie(),
-      dayCount: days,
-      timeZone: APP_TZ,
-      upsert: upsertTicktickSync,
-    });
-
-    return NextResponse.json({
-      synced: result.writes.map((w) => ({
-        date: w.date,
-        focusMinutes: w.focusMinutes,
-        tasksCompleted: w.tasksCompleted,
-      })),
-      skipped: result.skipped,
-    });
+    return NextResponse.json({ synced: await transaction((db) => recomputeRecent(db, days)) });
   } catch (error) {
-    return tickTickErrorResponse(error);
+    return taskErrorResponse(error);
   }
 }

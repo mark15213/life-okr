@@ -24,7 +24,6 @@ export const TASK_GROUP_LABELS: Record<TaskGroup, string> = {
 export interface PanelTask {
   id: string;
   title: string;
-  projectId: string | null;
   list: TaskListKey | null;
   priority: number;
   group: TaskGroup;

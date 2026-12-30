@@ -39,7 +39,7 @@ npm run migrate-app-state      # creates app_state (idempotent); also in setup-d
 npm test                       # lib/app-state.test.ts covers the validators
 ```
 
-`/api/state/queue-order` holds the user's priority order (TickTick task ids, top first).
+`/api/state/queue-order` holds the user's priority order (task ids, top first).
 `/api/state/focus-session` holds the one running pomodoro so web, desktop and phone can
 show — and take over — the same countdown. Both are gated by the dashboard cookie and use
 `ifVersion` for optimistic concurrency (409 when another device wrote first).
@@ -51,7 +51,7 @@ show — and take over — the same countdown. Both are gated by the dashboard c
 | `Hustle/App` | Entry point, tab root, theme, `DashboardStore` (today/records/tokens/vault; vault math is a port of `lib/vault.ts`) |
 | `Hustle/API` | `APIClient` (thin wrapper over the existing Next.js routes) and Codable models matching their JSON |
 | `Hustle/Auth` | Passcode session + unlock sheet |
-| `Hustle/Focus` | `FocusEngine` — a port of `desktop/engine.mjs`: queue, one round, segments per task; `FocusStore` — ticks it, syncs with the server, uploads finished segments to TickTick |
+| `Hustle/Focus` | `FocusEngine` — a port of `desktop/engine.mjs`: queue, one round, segments per task; `FocusStore` — ticks it, syncs with the server, uploads finished segments |
 | `Hustle/Views` | Today, Quick log, Vault, Focus queue (drag to reorder), Stats (Swift Charts), Lock mode |
 | `Hustle/LiveActivity` | Starts/updates/ends the Live Activity |
 | `HustleWidgets` | The widget extension that draws the Live Activity (lock screen card + Dynamic Island) |
@@ -63,8 +63,8 @@ One clock, 30 minutes, never reset by a task switch. `FocusEngine.tick` credits 
 to the currently selected task as a *segment*; `select` closes the open segment and the next
 tick opens a new one for the new task. The ring colours each segment by its list. When the
 round ends, every segment ≥ 60 s with a task id is posted to `/api/ticktick/focus` as its own
-TickTick pomodoro (retry queue in UserDefaults), and the sync script folds those into the
-day's `focus_minutes_ticktick` as before — nothing is written to `daily_records` directly.
+focus session (retry queue in UserDefaults), and the server folds those into the day's
+`focus_minutes_ticktick` total.
 
 ### Lock mode vs. Live Activity
 

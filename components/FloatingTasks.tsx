@@ -21,13 +21,13 @@ import {
 import { useDesktopFocus } from '@/lib/useDesktopFocus';
 import { useQueueOrder } from '@/lib/useQueueOrder';
 import { cn } from '@/lib/utils';
-import { CAPTURE_LIST_KEYS, TASK_LISTS, type TaskListKey } from '@/lib/ticktick/lists';
+import { CAPTURE_LIST_KEYS, TASK_LISTS, type TaskListKey } from '@/lib/tasks/lists';
 import {
     applyQueueOrder,
     TASK_GROUPS,
     TASK_GROUP_LABELS,
     type PanelTask,
-} from '@/lib/ticktick/task-groups';
+} from '@/lib/tasks/task-groups';
 import {
     DEFAULT_FOCUS_MINUTES,
     FOCUS_DURATION_OPTIONS,
@@ -47,7 +47,7 @@ import {
     startSession,
     type PendingFocus,
     type PomodoroSession,
-} from '@/lib/ticktick/pomodoro';
+} from '@/lib/tasks/pomodoro';
 
 /**
  * Priority is a weight, not a hue.
@@ -67,7 +67,7 @@ const OVERDUE = '#e11d48';
 
 /**
  * The two ways a task leaves the list, spelled the same here as in the route that performs
- * them. Only `complete` counts as work done — see CLOSED_STATUS in lib/ticktick/payloads.ts.
+ * them. Only `complete` counts as work done — see TaskStatus in lib/tasks/tasks.ts.
  */
 type TaskOutcome = 'complete' | 'wont-do';
 
@@ -84,10 +84,16 @@ interface FloatingTasksProps {
     onRequestUnlock: () => void;
 }
 
-async function fetchTasks(url: string): Promise<{ tasks: PanelTask[] }> {
+interface TasksResponse {
+    tasks: PanelTask[];
+    /** Null until the Mac bridge has synced with Apple Reminders for the first time. */
+    reminders?: { lastSyncAt: string | null; warnings: string[] } | null;
+}
+
+async function fetchTasks(url: string): Promise<TasksResponse> {
     const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || 'Could not load tasks from TickTick');
+    if (!res.ok) throw new Error(body.error || 'Could not load tasks');
     return body;
 }
 
@@ -114,12 +120,12 @@ const RESYNC_THROTTLE_KEY = 'life-okr-last-resync';
 const RESYNC_THROTTLE_MS = 5 * 60 * 1000;
 
 /**
- * Pull the dashboard's stored totals back in line with TickTick.
+ * Rebuild the dashboard's stored totals for the last couple of days.
  *
- * Safe to call as often as we like: the endpoint recomputes each day from TickTick and
+ * Safe to call as often as we like: the endpoint recomputes each day and
  * overwrites, so it converges rather than accumulating. Failures are deliberately quiet —
- * whatever prompted the resync has already been written to TickTick, and the next trigger
- * will pick it up; a toast here would only report that a number is briefly stale.
+ * whatever prompted the resync is already saved, and the next trigger will pick it up; a
+ * toast here would only report that a number is briefly stale.
  */
 async function resyncDashboard(): Promise<void> {
     try {
@@ -139,6 +145,24 @@ function focusLabel(seconds: number): string {
     const minutes = Math.round(seconds / 60);
     if (minutes < 60) return `${minutes}m`;
     return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+}
+
+/** The bridge runs every minute; a gap this long means the Mac is asleep, off, or refused. */
+const REMINDERS_STALE_MS = 15 * 60 * 1000;
+
+/** One line on the state of the Apple Reminders link. `alert` marks what needs attention. */
+function remindersStatus(
+    reminders: TasksResponse['reminders'],
+    now: number
+): { text: string; alert: boolean } | null {
+    if (!reminders?.lastSyncAt) return null;
+    if (reminders.warnings.length > 0) return { text: `Reminders: ${reminders.warnings[0]}`, alert: true };
+
+    const age = now - Date.parse(reminders.lastSyncAt);
+    if (age < REMINDERS_STALE_MS) return { text: 'Reminders synced', alert: false };
+    const minutes = Math.floor(age / 60_000);
+    const ago = minutes < 60 ? `${minutes}m` : minutes < 48 * 60 ? `${Math.floor(minutes / 60)}h` : `${Math.floor(minutes / 1440)}d`;
+    return { text: `Reminders last synced ${ago} ago — is the Mac awake?`, alert: true };
 }
 
 function ListDot({ list, className }: { list: TaskListKey | null; className?: string }) {
@@ -177,8 +201,7 @@ export default function FloatingTasks({ isAuthed, onRequestUnlock }: FloatingTas
     const resyncedRef = useRef(false);
 
     const { data, error, isLoading, mutate } = useSWR(
-        // Reads are gated too — the cookie is a whole-account credential, so an unauthenticated
-        // fetch would just 401. Not asking at all keeps the locked dashboard quiet.
+        // Reads are gated too, so an unauthenticated fetch would just 401. Not asking at all keeps the locked dashboard quiet.
         isAuthed ? '/api/ticktick/tasks' : null,
         fetchTasks
     );
@@ -278,10 +301,8 @@ export default function FloatingTasks({ isAuthed, onRequestUnlock }: FloatingTas
     }, [hydrated, isAuthed, pending, upload]);
 
     useEffect(() => {
-        // Catch up on anything done elsewhere — a pomodoro run in TickTick's own app, a task
-        // ticked off on the phone — without needing the laptop that owns the cron to be awake.
-        // Throttled because opening the dashboard twice in a minute should not mean two full
-        // account fetches; the write itself is idempotent either way.
+        // Refresh the cards with anything done elsewhere, such as a reminder ticked off on the
+        // phone. Throttled because opening the dashboard twice in a minute needs it only once.
         if (!hydrated || !isAuthed || resyncedRef.current) return;
         resyncedRef.current = true;
 
@@ -395,9 +416,9 @@ export default function FloatingTasks({ isAuthed, onRequestUnlock }: FloatingTas
 
             setTitle('');
             // The route echoes the task back in panel shape, so the new row appears at the top
-            // immediately instead of waiting on another whole-account sync.
+            // immediately instead of waiting on another fetch.
             const created: PanelTask = body.task;
-            mutate((prev) => ({ tasks: [created, ...(prev?.tasks ?? [])] }), { revalidate: false });
+            mutate((prev) => ({ ...prev, tasks: [created, ...(prev?.tasks ?? [])] }), { revalidate: false });
             // Write it into the shared order too, so the phone and a reload see it at the top
             // as well rather than only this screen until the next drag.
             if (order) saveOrder([created.id, ...order.filter((id) => id !== created.id)]);
@@ -421,17 +442,15 @@ export default function FloatingTasks({ isAuthed, onRequestUnlock }: FloatingTas
 
             if (res.ok) {
                 mutate(
-                    (prev) => ({ tasks: (prev?.tasks ?? []).filter((t) => t.id !== task.id) }),
+                    (prev) => ({ ...prev, tasks: (prev?.tasks ?? []).filter((t) => t.id !== task.id) }),
                     { revalidate: false }
                 );
                 if (outcome === 'complete') {
                     void resyncDashboard();
                 } else {
-                    // No resync: abandoning cannot move a stored total. The counts only ever
-                    // include status 2, and the panel can only abandon a task that was still
-                    // open — so a full account re-fetch would buy nothing. A word instead,
-                    // because a row vanishing looks identical either way and this is the
-                    // outcome that should not be mistaken for having finished something.
+                    // No resync: abandoning cannot move a stored total. A word instead, because a
+                    // row vanishing looks identical either way and this is the outcome that should
+                    // not be mistaken for having finished something.
                     setNotice({ tone: 'muted', message: `“${task.title}” is marked won’t do.` });
                 }
                 return;
@@ -456,6 +475,7 @@ export default function FloatingTasks({ isAuthed, onRequestUnlock }: FloatingTas
 
     /* ------------------------------------------------------------------ derived UI */
 
+    const reminders = remindersStatus(data?.reminders, now);
     const overdueCount = tasks.filter((t) => t.group === 'overdue').length;
 
     const countByList = useMemo(() => {
@@ -525,6 +545,7 @@ export default function FloatingTasks({ isAuthed, onRequestUnlock }: FloatingTas
             return;
         }
         setIsOpen(true);
+        setNow(Date.now());
         void mutate();
     };
 
@@ -626,6 +647,11 @@ export default function FloatingTasks({ isAuthed, onRequestUnlock }: FloatingTas
                                                 </>
                                             )}
                                         </p>
+                                        {reminders && (
+                                            <p className={cn('text-[11px] mt-0.5', reminders.alert ? 'text-amber-700' : 'text-zinc-400')}>
+                                                {reminders.text}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
                                 <button
@@ -801,7 +827,7 @@ export default function FloatingTasks({ isAuthed, onRequestUnlock }: FloatingTas
                                 </form>
 
                                 <span className="pl-1 text-[11px] text-zinc-400">
-                                    Top priority · due now
+                                    Top priority · due today
                                 </span>
                             </div>
 

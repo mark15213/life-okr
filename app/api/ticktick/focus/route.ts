@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hasValidAuthSession } from '@/lib/auth';
-import { fetchSnapshot, postFocusSession } from '@/lib/ticktick/client';
-import { tickTickErrorResponse } from '@/lib/ticktick/http';
-import { buildFocusSessionPayload } from '@/lib/ticktick/payloads';
-import { MIN_LOGGED_FOCUS_SECONDS } from '@/lib/ticktick/pomodoro';
-import { resolveTickTickCookie } from '@/lib/ticktick/session';
+import { taskErrorResponse } from '@/lib/tasks/http';
+import { MIN_LOGGED_FOCUS_SECONDS } from '@/lib/tasks/pomodoro';
+import { transaction } from '@/lib/tasks/query';
+import { saveFocusSession } from '@/lib/tasks/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,12 +17,11 @@ function finiteNumber(value: unknown): number | null {
 }
 
 /**
- * Upload one finished pomodoro.
+ * Record one finished pomodoro.
  *
- * The timer runs in the browser — TickTick has no remote-start — so the client reports the
- * span it measured. Everything it reports is re-checked here, and the session's *category*
- * is resolved server-side rather than trusted: focus sessions are filed by list name, and
- * that name is what the sync buckets minutes by.
+ * The timer runs on the client, so it reports the span it measured. Everything it reports is
+ * re-checked here, and the session's category is resolved from the stored task rather than
+ * trusted, because that is what focus minutes are bucketed by.
  *
  * The session id comes from the client and is reused across retries, so re-posting after a
  * dropped connection updates the same session instead of double-counting the focus.
@@ -76,31 +74,23 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const cookie = await resolveTickTickCookie();
-    const snapshot = await fetchSnapshot(cookie);
-    const task = snapshot.openTasks.find((candidate) => candidate.id === taskId);
-
-    // A task finished in another client mid-session is still worth the focus record, so the
-    // upload falls back to the title the panel was showing rather than failing outright.
-    const fallbackTitle = typeof body.title === 'string' ? body.title.trim() : '';
-    const title = (task?.title ?? '').trim() || fallbackTitle;
-    const projectName = task?.projectId ? snapshot.projectNameById.get(task.projectId) ?? null : null;
-
-    await postFocusSession(
-      cookie,
-      buildFocusSessionPayload({
-        id: sessionId,
-        taskId,
-        title,
-        projectName,
-        startedAt: new Date(startedAt),
-        endedAt: new Date(endedAt),
-        pausedSeconds,
-      })
+    await transaction((db) =>
+      saveFocusSession(
+        db,
+        {
+          sessionId,
+          taskId,
+          fallbackTitle: typeof body.title === 'string' ? body.title.trim().slice(0, 500) : '',
+          startedAt: new Date(startedAt),
+          endedAt: new Date(endedAt),
+          pausedSeconds,
+        },
+        new Date()
+      )
     );
 
     return NextResponse.json({ focusSeconds }, { status: 201 });
   } catch (error) {
-    return tickTickErrorResponse(error);
+    return taskErrorResponse(error);
   }
 }

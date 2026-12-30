@@ -9,7 +9,7 @@ import {
   sumFocusMinutesToday,
   type Category,
   type CategoryTotals,
-  type TickTickPomodoro,
+  type FocusRecord,
 } from './aggregate';
 
 const range = {
@@ -162,7 +162,7 @@ test('countCompletedTasksByCategory returns all zeros on empty input', () => {
 // ───────────────────────── focus by category ─────────────────────────
 
 test('attributes a single-task session entirely to that task list', () => {
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     {
       startTime: iso(9, 0),
       endTime: iso(9, 25),
@@ -177,7 +177,7 @@ test('attributes a single-task session entirely to that task list', () => {
 
 test('splits a multi-task session proportionally and still sums to the total', () => {
   // 60 min session: 40 min on Work, 20 min on Study
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     {
       startTime: iso(9, 0),
       endTime: iso(10, 0),
@@ -195,7 +195,7 @@ test('splits a multi-task session proportionally and still sums to the total', (
 });
 
 test('accumulates two entries of the same category rather than overwriting', () => {
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     {
       startTime: iso(9, 0),
       endTime: iso(10, 0),
@@ -212,7 +212,7 @@ test('accumulates two entries of the same category rather than overwriting', () 
 });
 
 test('a session with no tasks[] goes wholly to uncategorized', () => {
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     { startTime: iso(9, 0), endTime: iso(9, 25) },
     { startTime: iso(10, 0), endTime: iso(10, 25), tasks: [] },
   ];
@@ -224,7 +224,7 @@ test('a session with no tasks[] goes wholly to uncategorized', () => {
 
 test('zero-duration entries fall back to an equal split instead of producing NaN', () => {
   // Instant task switch: every entry has startTime === endTime, so all weights are 0.
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     {
       startTime: iso(9, 0),
       endTime: iso(9, 30),
@@ -244,7 +244,7 @@ test('zero-duration entries fall back to an equal split instead of producing NaN
 
 test('an entry with endTime: null contributes no weight and cannot go negative', () => {
   // new Date(null).getTime() is 0, not NaN — an unclamped weight here would be ≈ -1.8e12.
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     {
       startTime: iso(9, 0),
       endTime: iso(9, 30),
@@ -264,7 +264,7 @@ test('an entry with endTime: null contributes no weight and cannot go negative',
 
 test('entry durations overflowing the session are treated as weights, not seconds', () => {
   // Entries claim 60 min inside a 30 min session; normalization keeps the total honest.
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     {
       startTime: iso(9, 0),
       endTime: iso(9, 30),
@@ -282,7 +282,7 @@ test('entry durations overflowing the session are treated as weights, not second
 
 test('a midnight-crossing session counts wholly on its start date', () => {
   // 23:40 → 00:20. The tasks[] entries carry next-day timestamps; they must not be filtered.
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     {
       startTime: iso(23, 40),
       endTime: new Date(2026, 4, 25, 0, 20, 0).toISOString(),
@@ -298,7 +298,7 @@ test('a midnight-crossing session counts wholly on its start date', () => {
 });
 
 test('pauseDuration is deducted before the split', () => {
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     {
       startTime: iso(9, 0),
       endTime: iso(10, 0),
@@ -318,7 +318,7 @@ test('pauseDuration is deducted before the split', () => {
 
 test('apportionment never drifts from sumFocusMinutesToday, even with awkward remainders', () => {
   // Three-way split of a duration that does not divide evenly, plus an uncategorized session.
-  const pomodoros: TickTickPomodoro[] = [
+  const pomodoros: FocusRecord[] = [
     {
       startTime: iso(9, 0),
       endTime: iso(9, 50),

@@ -12,14 +12,14 @@
 
 ### ⏱️ 专注时间追踪
 - 手动录入每日专注时长
-- 可选：从 **TickTick 番茄钟自动同步**（见下方"后台自动同步"）
-- 显示值 = 手动 + TickTick 同步
+- 在任务面板里跑的番茄钟自动计入
+- 显示值 = 手动 + 自动
 - 查看本周/本月平均专注时长
 
 ### ✅ 任务完成追踪
 - 手动 +1 记录完成任务
-- 可选：从 **TickTick 自动同步今日已完成任务数**（含 Inbox）
-- 显示值 = 手动 + TickTick 同步
+- 任务面板里完成的任务自动计入；可与 iPhone **“提醒事项”**双向同步（见下方"后台自动同步"）
+- 显示值 = 手动 + 自动
 - 查看本周/本月完成任务总数
 
 ### 🤖 AI Token 使用量
@@ -99,46 +99,39 @@ npm run dev
 
 | Job | 频率 | 干啥 | 写库方式 |
 |---|---|---|---|
-| `com.life-okr.ticktick-sync` | 每 15 min | 拉今天的 TickTick focus 分钟数 + 完成任务数 | 直连 Supabase（用 `POSTGRES_URL`） |
+| `com.life-okr.reminders-bridge` | 每 1 min | 在 Hustle 和苹果“提醒事项”之间双向同步任务 | HTTP POST 到 `DASHBOARD_URL/api/reminders/sync`（用 `REMINDERS_SYNC_SECRET` 鉴权） |
 | `com.life-okr.token-reporter` | 每 30 min | 扫本地 Claude Code / Codex CLI 日志，统计今日 token 消耗 | HTTP POST 到 `DASHBOARD_URL/api/tokens`（用 `TOKEN_REPORT_SECRET` 鉴权） |
 
-### TickTick 同步
+### 提醒事项同步
 
-**所需环境变量**（加在 `.env.local`）：
+苹果不提供服务端访问提醒事项的接口，所以由一台登录了同一 iCloud 账号的 Mac（macOS 14+）做中转：`iPhone 提醒事项 ⇄ iCloud ⇄ Mac ⇄ Hustle`。Mac 睡眠时同步暂停，醒来后补上，完成时间按实际发生的日期计算。
 
-```
-TICKTICK_EMAIL="your-account-email"
-TICKTICK_PASSWORD="your-password"  # Google-OAuth 账号 password 不可用，见下文
-```
+**反向代理**：`POST /api/reminders/sync` 用 Bearer 密钥鉴权，没有登录 Cookie。若反向代理要求先登录（如 Nginx `auth_request`），需像 `/api/tokens` 一样单独放行这个路径。
 
-**Google-OAuth 登录的 TickTick 账号**：API 的 password 登录会被 TickTick 拒绝（即使密码正确）。必须从已登录的 web 浏览器 DevTools 复制 `t=` cookie，手写一个 `.ticktick-session.json`：
-
-```json
-{"cookie": "t=<浏览器复制的 t cookie 值>"}
-```
-
-文件放项目根目录，已 gitignored。Cookie 过期（几个月一次）后重新复制即可。
-
-**安装、运行、管理**：
+**安装**：服务器和 Mac 的 `.env.local` 配置同一个 `REMINDERS_SYNC_SECRET`（`openssl rand -hex 32`），Mac 上另需 `DASHBOARD_URL`，然后：
 
 ```bash
-# 先手动验证一次（看到 ✅ ticktick sync ... 就 OK）
-npm run sync-ticktick
-
-# 装 launchd job
-bash scripts/install-ticktick-sync.sh
-
-# 看 log
-tail -f ~/.local/state/life-okr/ticktick-sync.log
-
-# 立刻触发一次（不等 15 min）
-launchctl kickstart -k gui/$(id -u)/com.life-okr.ticktick-sync
-
-# 卸载
-launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.life-okr.ticktick-sync.plist
+bash scripts/install-reminders-bridge.sh          # 编译、安装并启动，首次会弹出授权
+tail -f ~/.local/state/life-okr/reminders-bridge.log
+launchctl bootout gui/$(id -u)/com.life-okr.reminders-bridge   # 停用
 ```
 
-**实现细节**：写入 `daily_records` 表的 `focus_minutes_ticktick` / `tasks_completed_ticktick` 两列（手动录入仍然写原来的 `focus_minutes` / `tasks_completed`，互不干扰；显示时相加）。数据通过 TickTick 非官方 cookie API 获取——官方 Open API 不暴露 Pomodoro，也不包含 Inbox 项目。详见 `docs/superpowers/specs/2026-05-24-ticktick-sync-design.md`。
+**规则**：
+
+- 只读写 `Work` / `Study` / `Hustle` / `Life` 四个列表（没有会自动创建）和默认列表（对应 Inbox），其他列表不会被读取。
+- 同步标题、列表、优先级、日期和完成状态。两边同时改了同一项时，以 Hustle 为准。
+- 在提醒事项里删除 = 从 Hustle 移除。如果超过一半的任务突然消失（例如 iCloud 退出登录），会保留任务并在面板里提示。
+- “Won't do”在提醒事项里显示为已完成，但不计入 Hustle 的完成数。
+- 首次同步前已完成的提醒不计入统计。
+
+**实现细节**：任务和专注记录存在 `tasks` / `focus_sessions` 表，每次写入后重算当天总数，写到 `daily_records` 的 `focus_minutes_ticktick` / `tasks_completed_ticktick`（列名和 `/api/ticktick/*` 路径沿用旧名，以兼容历史数据和已安装的客户端）。合并逻辑在 `lib/tasks/reconcile.ts`。
+
+### 从 TickTick 切换（一次性）
+
+1. 停掉旧的同步任务：`launchctl bootout gui/$(id -u)/com.life-okr.ticktick-sync`，并删除 `~/Library/LaunchAgents/com.life-okr.ticktick-sync.plist`。服务器上如有定时同步也要停。
+2. `npm run migrate-tasks` 建表，然后部署新版本。
+3. `npm run import-ticktick` 预览，确认后加 `-- --apply` 写入。它导入未完成的任务和当天的记录；更早的统计保持不变。
+4. 安装上面的提醒事项同步。
 
 ### Token 使用量上报
 

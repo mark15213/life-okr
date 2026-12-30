@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hasValidAuthSession } from '@/lib/auth';
-import { createTask, fetchSnapshot } from '@/lib/ticktick/client';
-import { tickTickErrorResponse } from '@/lib/ticktick/http';
-import { CAPTURE_LIST_KEYS, type TaskListKey } from '@/lib/ticktick/lists';
-import { buildNewTaskPayload, newObjectId } from '@/lib/ticktick/payloads';
-import { resolveTickTickCookie } from '@/lib/ticktick/session';
-import { APP_TZ, sortPanelTasks, toPanelTask } from '@/lib/ticktick/tasks';
+import { taskErrorResponse } from '@/lib/tasks/http';
+import { CAPTURE_LIST_KEYS, type TaskListKey } from '@/lib/tasks/lists';
+import { query } from '@/lib/tasks/query';
+import { createTask, listOpenTasks, readRemindersStatus } from '@/lib/tasks/store';
+import { sortPanelTasks, toPanelTask } from '@/lib/tasks/tasks';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,24 +12,18 @@ function isCaptureList(value: unknown): value is TaskListKey {
   return typeof value === 'string' && (CAPTURE_LIST_KEYS as readonly string[]).includes(value);
 }
 
-/**
- * Every route here is gated, reads included: the TickTick cookie is a full-account credential,
- * so an unauthenticated GET would leak the entire task list to anyone who loads the dashboard.
- */
+/** Reads are gated too: the dashboard's numbers are public, the task list is not. */
 export async function GET(request: NextRequest) {
   if (!hasValidAuthSession(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   try {
-    const snapshot = await fetchSnapshot(await resolveTickTickCookie());
     const now = new Date();
-    const tasks = sortPanelTasks(
-      snapshot.openTasks.map((task) => toPanelTask(task, snapshot.listKeyByProjectId, now))
-    );
-    return NextResponse.json({ tasks });
+    const [tasks, reminders] = await Promise.all([listOpenTasks(query), readRemindersStatus(query)]);
+    return NextResponse.json({ tasks: sortPanelTasks(tasks.map((task) => toPanelTask(task, now))), reminders });
   } catch (error) {
-    return tickTickErrorResponse(error);
+    return taskErrorResponse(error);
   }
 }
 
@@ -58,38 +51,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const cookie = await resolveTickTickCookie();
-    const snapshot = await fetchSnapshot(cookie);
-    const projectId = snapshot.projectIdByListKey.get(body.list);
-    if (!projectId) {
-      return NextResponse.json(
-        { error: `No TickTick list named "${body.list}" was found on this account` },
-        { status: 409 }
-      );
-    }
-
     const now = new Date();
-    const id = newObjectId();
-    const payload = buildNewTaskPayload({
-      id,
-      title,
-      projectId,
-      due: now,
-      timeZone: APP_TZ,
-    });
-
-    await createTask(cookie, payload);
-
-    // Echo the task back in panel shape so the optimistic row can be replaced with the real
-    // one immediately, without waiting for a re-fetch that costs another full account sync.
-    const task = toPanelTask(
-      { id, title, projectId, priority: 5, status: 0, isAllDay: false, dueDate: payload.dueDate as string },
-      snapshot.listKeyByProjectId,
-      now
-    );
-
+    // Echoed in panel shape so the client can show the row without another fetch.
+    const task = toPanelTask(await createTask(query, title, body.list, now), now);
     return NextResponse.json({ task }, { status: 201 });
   } catch (error) {
-    return tickTickErrorResponse(error);
+    return taskErrorResponse(error);
   }
 }

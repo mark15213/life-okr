@@ -1,6 +1,6 @@
 /**
  * Small shared-state store for things every client (web, desktop, iOS) must agree on but
- * that TickTick does not model: the user's own priority order of the task queue, and the
+ * that the task list itself does not hold: the user's own priority order of the task queue, and the
  * single pomodoro that may be running right now.
  *
  * One table, `app_state`, keyed by name with a JSONB value. Two keys are allowed and each
@@ -9,7 +9,7 @@
  * Validation lives here as pure functions so it is unit-testable without a database.
  */
 import { sql } from './db';
-import { isTaskListKey, type TaskListKey } from './ticktick/lists';
+import { isTaskListKey, type TaskListKey } from './tasks/lists';
 
 export const APP_STATE_KEYS = ['queue-order', 'focus-session'] as const;
 export type AppStateKey = (typeof APP_STATE_KEYS)[number];
@@ -18,7 +18,7 @@ export function isAppStateKey(value: unknown): value is AppStateKey {
   return typeof value === 'string' && (APP_STATE_KEYS as readonly string[]).includes(value);
 }
 
-/** The user's priority order: TickTick task ids, top of the queue first. */
+/** The user's priority order: task ids, top of the queue first. */
 export interface QueueOrder {
   order: string[];
 }

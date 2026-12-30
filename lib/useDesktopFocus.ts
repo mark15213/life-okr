@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { PomodoroSession } from './ticktick/pomodoro';
-import type { TaskListKey } from './ticktick/lists';
+import type { PomodoroSession } from './tasks/pomodoro';
+import type { TaskListKey } from './tasks/lists';
 
 export interface DesktopSnapshot {
   current: { id: string; durationMs: number; elapsedMs: number; status: string; startedAt: number } | null;

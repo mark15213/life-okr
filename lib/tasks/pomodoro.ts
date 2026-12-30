@@ -45,7 +45,7 @@ export interface PomodoroOutcome {
   loggable: boolean;
 }
 
-/** A 24-hex id in the shape TickTick accepts from clients, using the Web Crypto API. */
+/** A 24-hex id in the shape the focus route accepts, using the Web Crypto API. */
 export function newBrowserSessionId(): string {
   const bytes = new Uint8Array(12);
   globalThis.crypto.getRandomValues(bytes);

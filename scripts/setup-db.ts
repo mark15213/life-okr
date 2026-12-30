@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import postgres from 'postgres';
 import dotenv from 'dotenv';
+import { APP_TZ } from '../lib/app-tz';
 
 dotenv.config({ path: '.env.local' });
 
@@ -70,10 +72,27 @@ async function setupDatabase() {
       )
     `;
 
+    console.log('Creating tasks and focus_sessions tables...');
+
+    await sql.unsafe(await readFile('scripts/tasks.sql', 'utf8'));
+
+    // A new installation keeps its own totals from day one. One with history gets its start
+    // date from scripts/import-ticktick.ts instead, which must see today's totals first.
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: APP_TZ });
+    await sql`
+      INSERT INTO app_state (key, value)
+      SELECT 'tasks-cutover', jsonb_build_object('date', ${today}::text)
+      WHERE NOT EXISTS (SELECT 1 FROM daily_records)
+      ON CONFLICT (key) DO NOTHING
+    `;
+
     console.log('✅ Database setup complete!');
   } catch (error) {
     console.error('❌ Error setting up database:', error);
-    process.exit(1);
+    process.exitCode = 1;
+  } finally {
+    // An open pool keeps the process alive after the work is done.
+    await sql.end();
   }
 }
 

@@ -2,7 +2,7 @@
 
 ## 目标架构
 
-iOS、Mac 桌面端和网页只通过同一台服务器的 HTTPS API 读写。Next.js API 在服务器本机连接 PostgreSQL；PostgreSQL 仅监听 loopback，防火墙不开放 5432。TickTick 同步在服务器运行，Mac 的 token 上报通过 HTTPS API 写入。客户端不保存数据库连接串。
+iOS、Mac 桌面端和网页只通过同一台服务器的 HTTPS API 读写。Next.js API 在服务器本机连接 PostgreSQL；PostgreSQL 仅监听 loopback，防火墙不开放 5432。Mac 的 token 上报和提醒事项同步通过 HTTPS API 写入。客户端不保存数据库连接串。
 
 ## 当前状态（2026-10-03）
 
