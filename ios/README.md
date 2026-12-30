@@ -26,7 +26,7 @@ Then in Xcode:
 3. First launch: tap **Locked** on Today and enter the dashboard passcode. The session cookie
    is the same 30-day one the web uses.
 
-Server URL defaults to `https://hustle-beta-i.vercel.app` (`APIClient.defaultBaseURL`). A
+Server URL defaults to `https://hustle.myhustle.hk` (`APIClient.defaultBaseURL`). A
 different one can be stored under the `hustle.baseURL` user default; a settings screen for it
 is not built yet.
 

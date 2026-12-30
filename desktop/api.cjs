@@ -1,4 +1,4 @@
-const DEFAULT_SERVER = 'https://hustle-beta-i.vercel.app';
+const DEFAULT_SERVER = 'https://hustle.myhustle.hk';
 
 function serverURL(value) {
   const url = new URL(value);

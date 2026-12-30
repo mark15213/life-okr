@@ -8,7 +8,7 @@ import Foundation
 final class APIClient {
     static let shared = APIClient()
 
-    static let defaultBaseURL = URL(string: "https://hustle-beta-i.vercel.app")!
+    static let defaultBaseURL = URL(string: "https://hustle.myhustle.hk")!
     private static let baseURLKey = "hustle.baseURL"
 
     var baseURL: URL {
