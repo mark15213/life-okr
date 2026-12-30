@@ -10,9 +10,9 @@ const runtime = globalThis as unknown as { postgresInstance: postgres.Sql | unde
 const original = runtime.postgresInstance;
 let queries = 0;
 const vaultRow = { id: 1, item_name: 'New headphones', cost: 300, created_at: '2026-10-01T00:00:00Z' };
-runtime.postgresInstance = (() => {
+runtime.postgresInstance = ((sql: TemplateStringsArray) => {
   queries++;
-  return Promise.resolve([vaultRow]);
+  return Promise.resolve(sql.join('').includes('vault_purchases') ? [vaultRow] : []);
 }) as unknown as postgres.Sql;
 after(() => { runtime.postgresInstance = original; });
 
@@ -79,7 +79,13 @@ test('unlocked sessions see item names', async () => {
   }
 });
 
-test('visitors can read records and token usage', async () => {
+test('public mode permits reading records and token usage', async (t) => {
+  const previous = process.env.HUSTLE_PRIVATE;
+  process.env.HUSTLE_PRIVATE = '0';
+  t.after(() => {
+    if (previous === undefined) delete process.env.HUSTLE_PRIVATE;
+    else process.env.HUSTLE_PRIVATE = previous;
+  });
   const [records, categories, tokens] = await Promise.all([
     import('../app/api/records/route'),
     import('../app/api/records/categories/route'),
@@ -90,6 +96,6 @@ test('visitors can read records and token usage', async () => {
     await categories.GET(new NextRequest('http://localhost/api/records/categories?days=7')),
     await tokens.GET(new NextRequest('http://localhost/api/tokens?days=7')),
   ]) {
-    assert.notEqual(res.status, 401);
+    assert.equal(res.status, 200);
   }
 });

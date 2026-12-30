@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f6f7fa">
+<title>登录 · Hustle</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect height='32' width='32' rx='9' fill='%232555db'/%3E%3Cpath stroke='white' stroke-width='4' d='M10 7v18m12-18v18M10 16h12'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100svh;background:#f6f7fa;color:#182035;font-family:Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;display:flex;flex-direction:column;padding:clamp(22px,5vw,54px)}header,footer,.brand,.label{display:flex;align-items:center;gap:9px}header,footer{justify-content:space-between}.brand{font-weight:750;font-size:22px;letter-spacing:-1px}.label,footer{color:#68738a;font-size:13px}.label svg{color:#4368c9}main{width:min(100%,390px);margin:auto;padding:54px 0}h1{font-size:clamp(30px,5vw,36px);letter-spacing:-.04em;line-height:1.2;margin:0 0 12px;font-weight:650}p{font-size:15px;line-height:1.7;color:#626e86;margin:0 0 32px}label{font-weight:550;font-size:14px;display:block;margin-bottom:10px}input,button{font:inherit;font-size:16px;border-radius:11px;width:100%;height:52px}input{background:#fff;color:#182035;border:1px solid #cdd4df;padding:0 16px;min-width:0}input::placeholder{color:#939db0}button{cursor:pointer;border:none;background:#2453d8;color:#fff;margin-top:16px;font-weight:550}button:hover{background:#1644ca}button:disabled{opacity:.6;cursor:wait}input:focus,button:focus-visible,summary:focus-visible{outline:3px solid #bfd0ff;outline-offset:2px}details{border-top:1px solid #dce1e9;margin-top:24px;padding-top:18px;font-size:14px;color:#3455ab}summary{cursor:pointer;line-height:1.7}details p{margin:10px 0 0;font-size:13px;overflow-wrap:anywhere}details button{font-size:14px;color:#234dbe;background:#e4ebff;margin-top:12px;height:44px}details button:hover{background:#d9e3ff}#msg:not(:empty){margin-top:14px;color:#ab333c;font-size:14px;line-height:1.55}footer{font-size:12px;letter-spacing:.02em;border-top:1px solid #dce1e9;padding-top:18px}.mark{display:flex;gap:4px;align-items:center}.mark i{height:9px;width:4px;border-radius:4px;background:#b6c8fa}.mark i:nth-child(2){height:14px;background:#7399ff}.mark i:nth-child(3){height:20px;background:#275bef}.mark i:nth-child(4){height:14px;background:#7399ff}
+</style>
+</head>
+<body>
+<header><span class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="8" fill="#2555db"/><path fill="#fff" d="M8 6h3.7v6h4.6V6H20v16h-3.7v-6.5h-4.6V22H8z"/></svg>Hustle</span>
+<span class="label"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></svg>私人看板</span></header>
+<main>
+<h1>欢迎回来</h1>
+<p>输入看板口令，继续查看你的记录。</p>
+<form id="entry" method="post" action="/api/auth/unlock">
+<label for="pin">看板口令</label>
+<input id="pin" type="password" placeholder="请输入口令" required maxlength="256" autocomplete="current-password" spellcheck="false">
+<button type="submit" id="login">登录</button>
+<div role="alert" id="msg" aria-live="polite"></div>
+<details id="move" hidden>
+<summary>第一次从原站登录？</summary>
+<p>在上方输入原站口令，点击下方按钮。香港站会将这次输入提交给原站 hustle-beta-i.vercel.app 验证。成功后仅保存加盐校验值，以后直接点“登录”即可。</p>
+<button type="submit" id="original">用原站口令验证并登录</button>
+</details>
+</form>
+<noscript>请启用 JavaScript 后登录。</noscript>
+</main>
+<footer><span>hustle.myhustle.hk</span><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></footer>
+<script>
+const byId=id=>document.getElementById(id);
+const pin=byId('pin'), msg=byId('msg'), move=byId('move'), buttons=document.querySelectorAll('button');
+fetch('/api/auth/session',{cache:'no-store'}).then(r=>r.json()).then(s=>{move.hidden=!s.canImport}).catch(()=>{});
+byId('entry').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const verifyOriginal=event.submitter===byId('original');
+ msg.textContent='';
+ buttons.forEach(b=>b.disabled=true);
+ try{
+  const res=await fetch('/api/auth/unlock',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({code:pin.value,verifyOriginal})});
+  if(res.ok && (await res.json()).authenticated===true){pin.value='';location.reload();return}
+  if(res.status===429)msg.textContent='尝试次数较多，请稍后再试。';
+  else if(res.status===401)msg.textContent= !move.hidden&&!verifyOriginal?'口令未通过。首次使用原站口令，请展开下方选项。':'口令不正确，请重新输入。';
+  else msg.textContent='暂时无法验证，请稍后再试。';
+ }catch{msg.textContent='网络连接失败，请稍后重试。'}
+ finally{buttons.forEach(b=>b.disabled=false)}
+});
+</script>
+</body></html>

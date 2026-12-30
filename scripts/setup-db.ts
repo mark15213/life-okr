@@ -33,6 +33,19 @@ async function setupDatabase() {
       CREATE INDEX IF NOT EXISTS idx_daily_records_date ON daily_records(date DESC)
     `;
 
+    console.log('Creating token_usage table...');
+
+    await sql`
+      CREATE TABLE IF NOT EXISTS token_usage (
+        date DATE NOT NULL,
+        tool TEXT NOT NULL,
+        total_tokens BIGINT NOT NULL DEFAULT 0,
+        updated_at TIMESTAMP DEFAULT NOW(),
+        PRIMARY KEY (date, tool)
+      )
+    `;
+    await sql`CREATE INDEX IF NOT EXISTS idx_token_usage_date ON token_usage(date DESC)`;
+
     console.log('Creating vault_purchases table...');
 
     await sql`
@@ -91,7 +104,6 @@ async function setupDatabase() {
     console.error('❌ Error setting up database:', error);
     process.exitCode = 1;
   } finally {
-    // An open pool keeps the process alive after the work is done.
     await sql.end();
   }
 }

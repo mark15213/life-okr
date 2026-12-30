@@ -4,7 +4,20 @@
 
 iOS、Mac 桌面端和网页只通过同一台服务器的 HTTPS API 读写。Next.js API 在服务器本机连接 PostgreSQL；PostgreSQL 仅监听 loopback，防火墙不开放 5432。Mac 的 token 上报和提醒事项同步通过 HTTPS API 写入。客户端不保存数据库连接串。
 
-## 当前状态（2026-10-03）
+## 当前状态（2026-12-30）
+
+- `hustle.myhustle.hk` 是正式环境，运行在香港服务器上，使用服务器本机的 PostgreSQL。Mac 上 `.env.local` 里的 `POSTGRES_URL` 可能仍是旧库，在 Mac 上运行数据库脚本前先确认目标。
+- 任务和番茄钟由 Hustle 自己保存，经 Mac 与苹果“提醒事项”同步，不再使用 TickTick。
+- 旧 Vercel/Supabase 仅作保留，数据不再更新。推送 `main` 仍会触发 Vercel 部署，但那边没有任务表，任务面板不可用。
+- 服务器上没有找到定时数据库备份，需要补上。
+
+### 登录
+
+Nginx 用 `auth_request` 拦下未登录的请求，子请求带 `X-Hustle-Check: session` 访问 `/api/auth/session`，已登录返回 204，否则 401；未登录的页面请求返回 `deploy/nginx/login.html`。口令的加盐校验值保存在 `HUSTLE_LOGIN_DIR`，首次可用旧站口令验证并绑定（`lib/first-login.ts`）。自带 Bearer 鉴权的接口（`/api/tokens`、`/api/reminders/sync`）需单独放行。
+
+构建时设 `HUSTLE_LOW_MEMORY_BUILD=1`，以适应小内存服务器。
+
+## 历史状态（2026-10-03）
 
 - 大陆轻量服务器已安装 Node.js、PostgreSQL、Nginx 和 certbot。`main` 的网页/API 已构建并作为 systemd 服务运行，仅监听 `127.0.0.1:3000`。
 - Supabase 的 `public` 数据已初次复制到服务器，并核对五张表的行数。此副本只用于自测；正式切换时必须重新导入最新数据。

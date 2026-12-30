@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { verifyImportedCode } from '@/lib/first-login';
 import {
   AUTH_COOKIE_NAME,
   createAuthSessionCookie,
@@ -15,7 +16,17 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => ({}));
-  if (!verifyDashboardPasscode((body as { code?: unknown }).code)) {
+  const code = body?.code;
+  let ok = verifyDashboardPasscode(code);
+  if (!ok && typeof code === 'string') {
+    const optIn = body.verifyOriginal === true && request.headers.get('origin') === 'https://hustle.myhustle.hk';
+    try {
+      ok = await verifyImportedCode(code, optIn);
+    } catch {
+      return NextResponse.json({ error: 'Passcode verification unavailable' }, { status: 503 });
+    }
+  }
+  if (!ok) {
     return NextResponse.json({ error: 'Invalid code' }, { status: 401 });
   }
 
